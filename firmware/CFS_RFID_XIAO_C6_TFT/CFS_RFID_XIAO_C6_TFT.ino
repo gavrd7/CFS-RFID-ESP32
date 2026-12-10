@@ -310,12 +310,35 @@ void drawDisplay() {
   if (busy) noteDisplayActivity();
   const bool shouldSleep = displayTimeoutMinutes != 0 &&
     (uint32_t)(millis() - displayLastActivity) >= (displayTimeoutMinutes == 65535 ? 10000UL : uint32_t(displayTimeoutMinutes) * 60000UL);
-  if (shouldSleep != displayAsleep) {
+  // Controller-only sleep; the module's hardwired backlight is independent.
+  // Keep the shared SPI bus available to RFID throughout the wake interval.
+  static bool waking = false;
+  static uint32_t transitionStarted = 0;
+  if (waking) {
+    if ((uint32_t)(millis() - transitionStarted) < 120UL) return;
     digitalWrite(RFID_SS_PIN,HIGH);
-    tft.enableDisplay(!shouldSleep);
+    tft.enableDisplay(true);
     digitalWrite(TFT_CS_PIN,HIGH);
-    displayAsleep = shouldSleep;
-    if (!displayAsleep) displayDirty = true;
+    waking = false;
+    displayAsleep = false;
+    displayDirty = true;
+  }
+  if (shouldSleep && !displayAsleep) {
+    digitalWrite(RFID_SS_PIN,HIGH);
+    tft.enableDisplay(false);
+    tft.enableSleep(true);
+    digitalWrite(TFT_CS_PIN,HIGH);
+    displayAsleep = true;
+    transitionStarted = millis();
+  } else if (!shouldSleep && displayAsleep) {
+    // Allow sleep-in to settle before sending sleep-out.
+    if ((uint32_t)(millis() - transitionStarted) < 5UL) return;
+    digitalWrite(RFID_SS_PIN,HIGH);
+    tft.enableSleep(false);
+    digitalWrite(TFT_CS_PIN,HIGH);
+    transitionStarted = millis();
+    waking = true;
+    return;
   }
   if(displayAsleep || !displayDirty)return;
   displayDirty=false;
