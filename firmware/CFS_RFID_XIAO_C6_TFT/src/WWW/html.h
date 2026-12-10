@@ -1374,6 +1374,38 @@ static const char indexData[] PROGMEM = R"==(<!DOCTYPE html>
           <input id="savecfg" type="button" class="btn" value="Save Settings" onClick="saveConf();">
         </div>
         <div class="mv-action-row mv-settings-actions">
+          <h3>Display</h3>
+          <label for="displayTimeout">Screen timeout</label>
+          <select id="displayTimeout" style="width:auto">
+            <option value="30">30 minutes</option>
+            <option value="60">1 hour</option>
+            <option value="180">3 hours</option>
+            <option value="0">Never</option>
+          </select>
+          <button type="button" class="btn" onclick="saveDisplayTimeout()">Save Display Setting</button>
+          <p id="displayTimeoutStatus" role="status">Loading display setting...</p>
+          <p>Scan a tag to wake the display. The reader stays online.</p>
+          <script>
+            async function loadDisplayTimeout() {
+              try {
+                const response = await fetch("/display/timeout", {cache:"no-store"});
+                if (!response.ok) throw Error("Load failed");
+                document.getElementById("displayTimeout").value = await response.text();
+                document.getElementById("displayTimeoutStatus").textContent = "";
+              } catch(e) { document.getElementById("displayTimeoutStatus").textContent = "Unable to load display setting"; }
+            }
+            async function saveDisplayTimeout() {
+              const status = document.getElementById("displayTimeoutStatus");
+              try {
+                const response = await fetch("/display/timeout", {method:"POST",body:new URLSearchParams({minutes:document.getElementById("displayTimeout").value})});
+                if (!response.ok) throw Error("Save failed");
+                status.textContent = "Display setting saved";
+              } catch(e) { status.textContent = "Unable to save display setting"; }
+            }
+            loadDisplayTimeout();
+          </script>
+        </div>
+        <div class="mv-action-row mv-settings-actions">
           <h3>RFID recovery</h3>
           <p id="rfidHealthDetails" role="status">Checking RFID health...</p>
           <p>Remove the tag and cancel any armed read or write before resetting the reader. Wi-Fi and saved settings are retained.</p>
