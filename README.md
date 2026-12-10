@@ -12,7 +12,7 @@ Built around an **ESP32-C6 or ESP32-S3 development board**, an **RC522 RFID read
 
 ![Finished CFS RFID device](images/rfid-printer.JPG)
 
-**Current firmware: v1.4.0** — serial diagnostics, board-aware CPU frequency controls and optional automatic Access Point management. See [releases](https://github.com/gavrd7/CFS-RFID-ESP32/releases) for downloads.
+**Current firmware: v1.5.0** — configurable display sleep, RFID wake and integrated recovery settings. See [releases](https://github.com/gavrd7/CFS-RFID-ESP32/releases) for downloads.
 
 > **OTA-capable firmware (introduced after v1.0.1).** Supports manual browser firmware updates and CI-built release downloads. **Upgrading from v1.0.1 or earlier requires a one-time USB flash with new partitions and can erase the reader’s local database and settings.** See the migration instructions below.
 
