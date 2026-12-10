@@ -66,14 +66,8 @@ extern String AP_PASS;
 #define CLI_TFT_OBJ tft
 
 
-// Function to reset RFID device
-
-bool recoverRfidReader();
-
-inline void cliDefaultRfidReset()
-{
-    recoverRfidReader();
-}
+// Shared reset guard is implemented in the sketch.
+void recoverRfidReaderFromCli();
 
 // Function to restore screen after tests
 
@@ -546,10 +540,7 @@ inline void cliRfid(const String& args)
 
     if (sub.equalsIgnoreCase("reset"))
     {
-        Serial.println("Resetting and re-initializing MFRC522...");
-        cliDefaultRfidReset();
-        byte ver = CLI_RFID_OBJ.PCD_ReadRegister(MFRC522::VersionReg);
-        Serial.printf("Post-reset VersionReg: 0x%02X\n", ver);
+        recoverRfidReaderFromCli();
         return;
     }
 

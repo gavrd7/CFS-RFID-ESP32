@@ -101,6 +101,8 @@ const unsigned int SSH_TASK_STACK = 40960;
 WiFiServer rawServer(RAW_SERVER_PORT);
 static SemaphoreHandle_t jobReadySem;
 static SemaphoreHandle_t jobDoneSem;
+// Serialize RFID resets with real raw printer transfers, even without a browser.
+static SemaphoreHandle_t rfidResetTransferGate;
 static bool jobResultOk = false;
 static String jobResultMsg;
 static bool jobIsTest = false;
@@ -109,6 +111,8 @@ static String jobTestOutput;
 bool encrypted = false;
 // Only user-armed write operations may modify a tag. Default is passive read.
 enum class RfidAction : uint8_t { Passive, Read, Write };
+enum class RfidResetResult : uint8_t { Busy, Failed, Recovered };
+static RfidResetResult tryRfidReset(bool manual, bool protocol = false);
 static RfidAction rfidAction = RfidAction::Passive;
 static bool writeSelectionApplied = false;
 static bool tagHeld = false;
@@ -1086,7 +1090,9 @@ static void sshTask(void *pvParameters)
     // 1. Any raw streaming client waiting? (non-blocking check)
     WiFiClient rawClient = rawServer.available();
     if (rawClient && rawClient.connected()) {
+      if (rfidResetTransferGate) xSemaphoreTake(rfidResetTransferGate, portMAX_DELAY);
       handleRawRequest(rawClient);
+      if (rfidResetTransferGate) xSemaphoreGive(rfidResetTransferGate);
       continue;
     }
 
@@ -1171,7 +1177,7 @@ static bool checkRfidHardware()
   return ver != 0 && ver != 0xFF && (tx & 0x03) == 0x03;
 }
 
-bool recoverRfidReader()
+static bool resetRfidHardware()
 {
   ++rfidResetCount;
   lastRfidReset = millis();
@@ -1188,12 +1194,56 @@ bool recoverRfidReader()
   const byte ver = mfrc522.PCD_ReadRegister(MFRC522::VersionReg);
   const byte tx = mfrc522.PCD_ReadRegister(MFRC522::TxControlReg);
   Serial.printf("RFID recovery: VersionReg=0x%02X TxControlReg=0x%02X\n", ver, tx);
+  const bool wasFaulted = rfidHardwareFault;
   rfidHardwareFault = !(ver != 0 && ver != 0xFF && (tx & 0x03) == 0x03);
+  if (rfidHardwareFault && !wasFaulted) ++rfidFaultCount;
   rfidBadHealthChecks = 0;
   rfidProtocolErrors = 0;
   rfidProtocolRecoveryPending = false;
   lastRfidHealthCheck = millis();
   return !rfidHardwareFault;
+}
+
+static bool rfidRecoveryIntervalElapsed(uint32_t now, uint32_t last, uint32_t interval)
+{
+  return now - last >= interval;
+}
+
+static RfidResetResult tryRfidReset(bool manual, bool protocol)
+{
+  if (rfidAction != RfidAction::Passive || tftTransferMode.length() || fwUpdateActive ||
+      (!manual && (rfidAutoAttempts >= RFID_MAX_AUTO_ATTEMPTS ||
+       !rfidRecoveryIntervalElapsed(millis(), lastRfidReset, RFID_RECOVERY_INTERVAL))) ||
+      !rfidResetTransferGate || xSemaphoreTake(rfidResetTransferGate, 0) != pdTRUE)
+    return RfidResetResult::Busy;
+  if (manual) {
+    rfidAutoAttempts = 0;
+    previewUntil = 0;
+  } else {
+    ++rfidAutoAttempts;
+    ++rfidAutoResetCount;
+    if (protocol) ++rfidProtocolRecoveryCount;
+  }
+  const bool ok = resetRfidHardware();
+  xSemaphoreGive(rfidResetTransferGate);
+  screenStatus(ok ? "READY" : "RFID ERROR");
+  return ok ? RfidResetResult::Recovered : RfidResetResult::Failed;
+}
+
+void recoverRfidReaderFromCli()
+{
+  const auto result = tryRfidReset(true);
+  if (result == RfidResetResult::Busy)
+    Serial.println("Device busy; cancel armed operation or wait for transfer");
+  else
+    Serial.println(result == RfidResetResult::Recovered ? "RFID reset complete" : "RFID health check failed");
+}
+
+// Preserve the normal debounce, including across the 32-bit millis rollover.
+static void startRfidCooldown()
+{
+  tagCooldownUntil = uint32_t(millis()) + 2000u;
+  if (!tagCooldownUntil) tagCooldownUntil = 1;
 }
 
 void setup()
@@ -1218,7 +1268,7 @@ void setup()
   Serial.printf("Before TFT: RC522 VersionReg=0x%02X\n",mfrc522.PCD_ReadRegister(MFRC522::VersionReg));
   screenInit();
   // Match the proven serial recovery sequence after both SPI devices are ready.
-  if (!recoverRfidReader()) screenStatus("RFID ERROR");
+  if (!resetRfidHardware()) screenStatus("RFID ERROR");
   else screenStatus("READY");
   key = {255, 255, 255, 255, 255, 255};
   pinMode(SPK_PIN, OUTPUT);
@@ -1330,14 +1380,12 @@ void setup()
     webServer.send(200, "application/json", json);
   });
   webServer.on("/rfid/reset", HTTP_POST, []() {
-    if (rfidAction != RfidAction::Passive || tftTransferMode.length() || fwUpdateActive) {
+    const auto result = tryRfidReset(true);
+    if (result == RfidResetResult::Busy) {
       webServer.send(409, "text/plain", "Device busy; cancel armed operation or wait for transfer");
       return;
     }
-    previewUntil = 0;
-    rfidAutoAttempts = 0;
-    const bool ok = recoverRfidReader();
-    screenStatus(ok ? "READY" : "RFID ERROR");
+    const bool ok = result == RfidResetResult::Recovered;
     webServer.send(ok ? 200 : 503, "text/plain", ok ? "RFID reset complete" : "RFID health check failed");
   });
   webServer.on("/readresult", HTTP_GET, handleReadResult);
@@ -1369,6 +1417,7 @@ void setup()
 
   jobReadySem = xSemaphoreCreateBinary();
   jobDoneSem = xSemaphoreCreateBinary();
+  rfidResetTransferGate = xSemaphoreCreateMutex();
   rawServer.begin();
   xTaskCreatePinnedToCore(
     sshTask, "sshTask", SSH_TASK_STACK, NULL,
@@ -1416,13 +1465,15 @@ static void serviceAutomaticAP() {
 }
 
 // End failed presentations without leaving Crypto1 or an armed write active.
-static void failRfidPresentation(bool protocolError = true)
+static void failRfidPresentation(bool protocolError = true, bool cleanTag = true)
 {
   if (protocolError && rfidProtocolErrors < RFID_PROTOCOL_ERROR_LIMIT &&
       ++rfidProtocolErrors == RFID_PROTOCOL_ERROR_LIMIT)
     rfidProtocolRecoveryPending = true;
-  mfrc522.PICC_HaltA();
-  mfrc522.PCD_StopCrypto1();
+  if (cleanTag) {
+    mfrc522.PICC_HaltA();
+    mfrc522.PCD_StopCrypto1();
+  }
   const bool writing = rfidAction == RfidAction::Write;
   if (rfidAction == RfidAction::Read) {
     readError = true;
@@ -1432,7 +1483,7 @@ static void failRfidPresentation(bool protocolError = true)
   readArmed = false;
   previewUntil = 0;
   screenStatus(writing ? "WRITE ERROR" : "READ ERROR");
-  tagCooldownUntil = millis() + 2000;
+  startRfidCooldown();
 }
 
 void loop()
@@ -1459,9 +1510,9 @@ void loop()
         if (rfidAction != RfidAction::Passive || (tagHeld && !cliBuffer.equalsIgnoreCase("rfid reset")) || tftTransferMode.length() || fwUpdateActive)
           Serial.println("Device busy; retry diagnostics when idle");
         else if (cliBuffer.equalsIgnoreCase("rfid health")) {
-          Serial.printf("RFID health: fault=%d resets=%lu automatic=%lu faults=%lu protocolRecoveries=%lu\n",
+          Serial.printf("RFID health: fault=%d resets=%lu automatic=%lu faults=%lu automaticAttempts=%u protocolRecoveries=%lu\n",
             int(rfidHardwareFault), (unsigned long)rfidResetCount, (unsigned long)rfidAutoResetCount,
-            (unsigned long)rfidFaultCount, (unsigned long)rfidProtocolRecoveryCount);
+            (unsigned long)rfidFaultCount, unsigned(rfidAutoAttempts), (unsigned long)rfidProtocolRecoveryCount);
         } else cliProcessCommand(cliBuffer);
       }
       cliBuffer.clear();
@@ -1475,7 +1526,7 @@ void loop()
   webServer.handleClient();
   // Register checks are independent of tag presence; no-tag timeouts are normal.
   if (!tftTransferMode.length() &&
-      !fwUpdateActive && uint32_t(millis() - lastRfidHealthCheck) >= 2000) {
+      !fwUpdateActive && rfidRecoveryIntervalElapsed(millis(), lastRfidHealthCheck, 2000)) {
     lastRfidHealthCheck = millis();
     if (checkRfidHardware()) {
       rfidBadHealthChecks = 0;
@@ -1483,34 +1534,20 @@ void loop()
     } else if (rfidBadHealthChecks < 3 && ++rfidBadHealthChecks == 3) {
       if (!rfidHardwareFault) {
         ++rfidFaultCount;
-        rfidAutoAttempts = 0;
-        if (rfidAction != RfidAction::Passive) failRfidPresentation();
+        if (rfidAction != RfidAction::Passive) failRfidPresentation(false, false);
       }
       rfidHardwareFault = true;
       screenStatus("RFID ERROR");
     }
   }
   if (rfidHardwareFault) {
-    if (rfidAction == RfidAction::Passive && !tftTransferMode.length() &&
-        !fwUpdateActive && rfidAutoAttempts < RFID_MAX_AUTO_ATTEMPTS &&
-        uint32_t(millis() - lastRfidReset) >= RFID_RECOVERY_INTERVAL) {
-      ++rfidAutoAttempts;
-      ++rfidAutoResetCount;
-      const bool ok = recoverRfidReader();
-      screenStatus(ok ? "READY" : "RFID ERROR");
-    }
+    tryRfidReset(false);
     drawDisplay();
     return;
   }
-  if (rfidProtocolRecoveryPending && rfidAction == RfidAction::Passive &&
-      !tagHeld && !tftTransferMode.length() && !fwUpdateActive &&
-      uint32_t(millis() - lastRfidReset) >= RFID_RECOVERY_INTERVAL) {
-    ++rfidProtocolRecoveryCount;
-    ++rfidAutoResetCount;
-    const bool ok = recoverRfidReader();
-    screenStatus(ok ? "READY" : "RFID ERROR");
+  if (rfidProtocolRecoveryPending && !tagHeld &&
+      tryRfidReset(false, true) != RfidResetResult::Busy)
     return;
-  }
   if (previewUntil && (int32_t)(millis()-previewUntil)>=0) {
     previewUntil=0;
     if (rfidAction==RfidAction::Passive) screenStatus("READY");
@@ -1520,11 +1557,13 @@ void loop()
   // Cooling down after the last tag tap (debounce), but the web server
   // above keeps running the whole time - unlike a delay() here, which
   // would freeze it for the same window.
-  if (millis() < tagCooldownUntil)
-    return;
+  if (tagCooldownUntil) {
+    if (int32_t(uint32_t(millis()) - uint32_t(tagCooldownUntil)) < 0) return;
+    tagCooldownUntil = 0;
+  }
 
   if (tagHeld) {
-    if (millis() < nextPresenceCheck) return;
+    if (int32_t(uint32_t(millis()) - uint32_t(nextPresenceCheck)) < 0) return;
     nextPresenceCheck=millis()+170;
     byte atqa[2];byte atqaLen=sizeof(atqa);
     MFRC522::StatusCode seen=mfrc522.PICC_WakeupA(atqa,&atqaLen);
@@ -1542,6 +1581,12 @@ void loop()
     return;
 
   if (!mfrc522.PICC_ReadCardSerial()) {
+    // REQA saw a tag, even though selection failed. Observe removal before
+    // any protocol reset or another attempt at the same presentation.
+    tagHeld = true;
+    heldUid = "";
+    absentChecks = 0;
+    nextPresenceCheck = millis() + 300;
     failRfidPresentation();
     return;
   }
@@ -1575,11 +1620,7 @@ void loop()
   {
     Serial.printf("Default-key auth failed: %s - retrying with computed key\n", mfrc522.GetStatusCodeName(status));
     mfrc522.PCD_StopCrypto1();
-    byte retryAtqa[2];
-    byte retryAtqaLen = sizeof(retryAtqa);
-    const auto wake = mfrc522.PICC_WakeupA(retryAtqa, &retryAtqaLen);
-    if ((wake != MFRC522::STATUS_OK && wake != MFRC522::STATUS_COLLISION) ||
-        !mfrc522.PICC_ReadCardSerial()) {
+    if (!mfrc522.PICC_IsNewCardPresent() || !mfrc522.PICC_ReadCardSerial()) {
       failRfidPresentation();
       return;
     }
@@ -1657,13 +1698,14 @@ void loop()
       if (!explicitRead) previewUntil=millis()+6700;
       rfidProtocolErrors = 0;
       rfidProtocolRecoveryPending = false;
+      rfidAutoAttempts = 0;
       rfidHasRead = true;
       lastRfidRead = millis();
       Serial.printf("Read OK: materialType=%s color=%s weight=%s printerType=%s\n",
                     scanMaterial.c_str(), scanColor.c_str(), scanWeight.c_str(), scanPrinter.c_str());
       tone(SPK_PIN, 1000, 200);
     }
-    tagCooldownUntil = millis() + 2000;
+    startRfidCooldown();
     return;
   }
 
@@ -1721,6 +1763,9 @@ void loop()
   mfrc522.PICC_HaltA();
   mfrc522.PCD_StopCrypto1();
   if(writeOk) {
+    rfidProtocolErrors = 0;
+    rfidProtocolRecoveryPending = false;
+    rfidAutoAttempts = 0;
     Serial.println("Write complete (write commands acknowledged; not read-back verified)");
     screenStatus("WRITE COMPLETE");
     tone(SPK_PIN, 1000, 200);
@@ -1730,7 +1775,7 @@ void loop()
     tone(SPK_PIN,400,300);
   }
   rfidAction=RfidAction::Passive;
-  tagCooldownUntil = millis() + 2000;
+  startRfidCooldown();
 }
 
 // Reads back what WriteSpoolData wrote (matching the Android app's ReadTag()):
@@ -2144,7 +2189,7 @@ void handleWriteTag() {
 void handleCancelTag() {
   rfidAction=RfidAction::Passive;
   readArmed=false;previewUntil=0;
-  screenStatus("READY");
+  screenStatus(rfidHardwareFault ? "RFID ERROR" : "READY");
   webServer.send(200,"text/plain","CANCELLED");
 }
 

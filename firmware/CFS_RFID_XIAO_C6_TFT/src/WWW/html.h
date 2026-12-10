@@ -1391,8 +1391,9 @@ static const char indexData[] PROGMEM = R"==(<!DOCTYPE html>
                 document.getElementById("rfidHealthDetails").textContent =
                   (state.hardwareFault ? "Hardware fault" : "Register checks OK") +
                   " | Resets since boot: " + state.resets +
-                  " (automatic: " + state.automaticResets + ")" +
-                  " | Detected faults: " + state.faults + " | " + age;
+                  " (automatic: " + state.automaticResets + "; attempts used: " + state.automaticAttempts + "/3)" +
+                  " | Detected faults: " + state.faults +
+                  " | Protocol recoveries: " + state.protocolRecoveries + " | " + age;
               } catch (error) { /* Keep the last known fault visible. */ }
             }
             window.addEventListener("DOMContentLoaded", () => {
