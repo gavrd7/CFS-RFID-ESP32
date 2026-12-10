@@ -97,6 +97,10 @@ jobs:
               exit 1
             fi
           done
+      - name: Check RFID recovery state transitions
+        run: |
+          python3 tests/check_rfid_recovery.py
+          node tests/check_rfid_recovery_web.mjs
       - name: Compile for XIAO ESP32-C6 with OTA partitions
         run: |
           mkdir -p dist/build
@@ -118,6 +122,33 @@ jobs:
             --build-property upload.maximum_size=1769472 \
             --output-dir dist/build-s3 \
             firmware/CFS_RFID_XIAO_C6_TFT
+      - name: Compile remaining source-only hardware profiles
+        if: github.event_name == 'pull_request'
+        shell: bash
+        run: |
+          set -euo pipefail
+          temp="$(mktemp -d)"
+          trap 'rm -rf "$temp"' EXIT
+          sketch="$temp/CFS_RFID_XIAO_C6_TFT"
+          cp -a firmware/CFS_RFID_XIAO_C6_TFT "$sketch"
+          config="$sketch/board_config.h"
+          for profile in GENERIC_C6 SUPERMINI GENERIC_S3; do
+            cp firmware/CFS_RFID_XIAO_C6_TFT/board_config.h "$config"
+            if [[ "$profile" == GENERIC_C6 ]]; then
+              fqbn=esp32:esp32:esp32c6:FlashSize=4M
+              sed -i -E 's/(#define[[:space:]]+CFS_BOARD_XIAO_ESP32C6[[:space:]]+)1/\1 0/' "$config"
+              grep -Eq '^[[:space:]]*#define CFS_BOARD_XIAO_ESP32C6[[:space:]]+0$' "$config"
+            else
+              fqbn=esp32:esp32:esp32s3:FlashSize=4M
+              sed -i -E 's/(#define[[:space:]]+CFS_BOARD_S3_ZERO[[:space:]]+)1/\1 0/' "$config"
+              selected="${profile%_S3}"
+              sed -i -E "s/(#define[[:space:]]+CFS_BOARD_S3_${selected}[[:space:]]+)0/\1 1/" "$config"
+              grep -Eq "^[[:space:]]*#define CFS_BOARD_S3_${selected}[[:space:]]+1$" "$config"
+            fi
+            echo "Compiling $profile ($fqbn)"
+            arduino-cli compile --fqbn "$fqbn" --build-property upload.maximum_size=1769472 \
+              --output-dir "$temp/$profile" "$sketch"
+          done
       - name: Package application binary, sketch, and checksums
         shell: bash
         run: |
