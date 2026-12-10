@@ -330,6 +330,31 @@ static const char indexData[] PROGMEM = R"==(<!DOCTYPE html>
       line-height:1.5;
       overflow-wrap:anywhere;
     }
+    #cDialog tr.mv-control-top > td:first-child {
+      vertical-align:top;
+    }
+    #cDialog tr.mv-control-top > td:first-child .mv-control-label {
+      display:flex;
+      align-items:center;
+      justify-content:flex-end;
+      min-height:44px;
+      font:inherit;
+    }
+    #cDialog tr.mv-control-top > td:nth-child(2) {
+      vertical-align:top;
+    }
+    #cDialog tr.mv-control-top > td:nth-child(2) > select,
+    #cDialog tr.mv-control-top > td:nth-child(2) > #rfidResetButton {
+      margin:0;
+      min-height:44px;
+      box-sizing:border-box;
+    }
+    @media (max-width:600px) {
+      #cDialog tr.mv-control-top > td:first-child .mv-control-label {
+        min-height:0;
+        justify-content:flex-start;
+      }
+    }
     #cDialog .mv-settings-actions { justify-content:center;margin:20px auto 10px; }
     @media (max-width:600px) {
       #cDialog .main > table { table-layout:auto; }
@@ -1372,8 +1397,8 @@ static const char indexData[] PROGMEM = R"==(<!DOCTYPE html>
           <tr>
             <th colspan="2"><center>Display</center></th>
           </tr>
-          <tr>
-            <td><label for="displayTimeout">SCREEN TIMEOUT:</label></td>
+          <tr class="mv-control-top">
+            <td><label class="mv-control-label" for="displayTimeout">SCREEN TIMEOUT:</label></td>
             <td>
               <select id="displayTimeout">
             <option value="test10">10 seconds (test only)</option>
@@ -1394,8 +1419,8 @@ static const char indexData[] PROGMEM = R"==(<!DOCTYPE html>
             <td>RFID HEALTH:</td>
             <td><small id="rfidHealthDetails" role="status" style="display:block;line-height:1.4;overflow-wrap:anywhere;">Checking RFID health...</small></td>
           </tr>
-          <tr>
-            <td>RFID RESET:</td>
+          <tr class="mv-control-top">
+            <td><span class="mv-control-label">RFID RESET:</span></td>
             <td>
               <button id="rfidResetButton" type="button" class="btn" onclick="resetRfidReader()">Reset RFID</button>
               <small style="display:block;opacity:0.7;line-height:1.4;margin-top:6px;">Remove the tag and cancel any armed read or write before resetting the reader. Wi-Fi and saved settings are retained.</small>
