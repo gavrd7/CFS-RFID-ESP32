@@ -1374,6 +1374,23 @@ static void serviceAutomaticAP() {
   }
 }
 
+// End failed presentations without leaving Crypto1 or an armed write active.
+static void failRfidPresentation()
+{
+  mfrc522.PICC_HaltA();
+  mfrc522.PCD_StopCrypto1();
+  const bool writing = rfidAction == RfidAction::Write;
+  if (rfidAction == RfidAction::Read) {
+    readError = true;
+    readReady = true;
+  }
+  rfidAction = RfidAction::Passive;
+  readArmed = false;
+  previewUntil = 0;
+  screenStatus(writing ? "WRITE ERROR" : "READ ERROR");
+  tagCooldownUntil = millis() + 2000;
+}
+
 void loop()
 {
   serviceAutomaticAP();
@@ -1438,8 +1455,10 @@ void loop()
   if (!mfrc522.PICC_IsNewCardPresent())
     return;
 
-  if (!mfrc522.PICC_ReadCardSerial())
+  if (!mfrc522.PICC_ReadCardSerial()) {
+    failRfidPresentation();
     return;
+  }
 
   String tapUid = "";
   for (byte i = 0; i < mfrc522.uid.size; i++)
@@ -1458,8 +1477,7 @@ void loop()
   {
     Serial.printf("Unsupported PICC type: %d\n", (int)piccType);
     tone(SPK_PIN, 400, 400);
-    screenStatus("RFID ERROR");
-    tagCooldownUntil = millis() + 2000;
+    failRfidPresentation();
     return;
   }
 
@@ -1470,10 +1488,24 @@ void loop()
   if (status != MFRC522::STATUS_OK)
   {
     Serial.printf("Default-key auth failed: %s - retrying with computed key\n", mfrc522.GetStatusCodeName(status));
-    if (!mfrc522.PICC_IsNewCardPresent())
+    mfrc522.PCD_StopCrypto1();
+    byte retryAtqa[2];
+    byte retryAtqaLen = sizeof(retryAtqa);
+    const auto wake = mfrc522.PICC_WakeupA(retryAtqa, &retryAtqaLen);
+    if ((wake != MFRC522::STATUS_OK && wake != MFRC522::STATUS_COLLISION) ||
+        !mfrc522.PICC_ReadCardSerial()) {
+      failRfidPresentation();
       return;
-    if (!mfrc522.PICC_ReadCardSerial())
+    }
+    String retryUid;
+    for (byte i = 0; i < mfrc522.uid.size; ++i) {
+      if (mfrc522.uid.uidByte[i] < 0x10) retryUid += "0";
+      retryUid += String(mfrc522.uid.uidByte[i], HEX);
+    }
+    if (retryUid != tapUid) {
+      failRfidPresentation();
       return;
+    }
     status = (MFRC522::StatusCode)mfrc522.PCD_Authenticate(MFRC522::PICC_CMD_MF_AUTH_KEY_A, 7, &ekey, &(mfrc522.uid));
     if (status != MFRC522::STATUS_OK)
     {
@@ -1481,8 +1513,7 @@ void loop()
       tone(SPK_PIN, 400, 150);
       delay(300);
       tone(SPK_PIN, 400, 150);
-      screenStatus("READ ERROR");
-      tagCooldownUntil = millis() + 2000;
+      failRfidPresentation();
       return;
     }
     encrypted = true;
