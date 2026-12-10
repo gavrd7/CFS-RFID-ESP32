@@ -1150,6 +1150,17 @@ static void handleTest()
 
 
 // Shared runtime recovery; callers must ensure no write or transfer is active.
+static bool rfidHardwareFault = false;
+static uint8_t rfidBadHealthChecks = 0;
+static uint32_t lastRfidHealthCheck = 0;
+
+static bool checkRfidHardware()
+{
+  const byte ver = mfrc522.PCD_ReadRegister(MFRC522::VersionReg);
+  const byte tx = mfrc522.PCD_ReadRegister(MFRC522::TxControlReg);
+  return ver != 0 && ver != 0xFF && (tx & 0x03) == 0x03;
+}
+
 bool recoverRfidReader()
 {
   digitalWrite(TFT_CS_PIN, HIGH);
@@ -1165,7 +1176,10 @@ bool recoverRfidReader()
   const byte ver = mfrc522.PCD_ReadRegister(MFRC522::VersionReg);
   const byte tx = mfrc522.PCD_ReadRegister(MFRC522::TxControlReg);
   Serial.printf("RFID recovery: VersionReg=0x%02X TxControlReg=0x%02X\n", ver, tx);
-  return ver != 0 && ver != 0xFF && (tx & 0x03) == 0x03;
+  rfidHardwareFault = !(ver != 0 && ver != 0xFF && (tx & 0x03) == 0x03);
+  rfidBadHealthChecks = 0;
+  lastRfidHealthCheck = millis();
+  return !rfidHardwareFault;
 }
 
 void setup()
@@ -1289,6 +1303,11 @@ void setup()
   webServer.on("/readtag", HTTP_POST, handleReadTag);
   webServer.on("/writetag", HTTP_POST, handleWriteTag);
   webServer.on("/canceltag", HTTP_POST, handleCancelTag);
+  webServer.on("/rfid/status", HTTP_GET, []() {
+    webServer.sendHeader("Cache-Control", "no-store");
+    webServer.send(200, "application/json", rfidHardwareFault ?
+      "{\"hardwareFault\":true}" : "{\"hardwareFault\":false}");
+  });
   webServer.on("/rfid/reset", HTTP_POST, []() {
     if (rfidAction != RfidAction::Passive || tftTransferMode.length() || fwUpdateActive) {
       webServer.send(409, "text/plain", "Device busy; cancel armed operation or wait for transfer");
@@ -1425,6 +1444,22 @@ void loop()
   }
   #endif
   webServer.handleClient();
+  // Register checks are independent of tag presence; no-tag timeouts are normal.
+  if (rfidAction == RfidAction::Passive && !tftTransferMode.length() &&
+      !fwUpdateActive && uint32_t(millis() - lastRfidHealthCheck) >= 2000) {
+    lastRfidHealthCheck = millis();
+    if (checkRfidHardware()) {
+      rfidBadHealthChecks = 0;
+      // Keep a confirmed fault latched until an explicit recovery succeeds.
+    } else if (rfidBadHealthChecks < 3 && ++rfidBadHealthChecks == 3) {
+      rfidHardwareFault = true;
+      screenStatus("RFID ERROR");
+    }
+  }
+  if (rfidHardwareFault) {
+    drawDisplay();
+    return;
+  }
   if (previewUntil && (int32_t)(millis()-previewUntil)>=0) {
     previewUntil=0;
     if (rfidAction==RfidAction::Passive) screenStatus("READY");
