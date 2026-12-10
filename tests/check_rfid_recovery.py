@@ -49,6 +49,7 @@ static uint32_t millis() { return now; }
 static void delay(int) {}
 static void digitalWrite(int, int) {}
 static void drawDisplay() {}
+static void noteDisplayActivity() {}
 static void screenStatus(const char*) {}
 struct Console {
     void println(const char*) {}
