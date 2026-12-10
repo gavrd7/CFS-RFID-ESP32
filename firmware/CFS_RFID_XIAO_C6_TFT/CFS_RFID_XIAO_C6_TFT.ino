@@ -1153,6 +1153,12 @@ static void handleTest()
 static bool rfidHardwareFault = false;
 static uint8_t rfidBadHealthChecks = 0;
 static uint32_t lastRfidHealthCheck = 0;
+static uint32_t rfidResetCount = 0, rfidAutoResetCount = 0, rfidFaultCount = 0;
+static uint32_t lastRfidRead = 0, lastRfidReset = 0;
+static bool rfidHasRead = false;
+static uint8_t rfidAutoAttempts = 0;
+static constexpr uint8_t RFID_MAX_AUTO_ATTEMPTS = 3;
+static constexpr uint32_t RFID_RECOVERY_INTERVAL = 10000;
 
 static bool checkRfidHardware()
 {
@@ -1163,6 +1169,8 @@ static bool checkRfidHardware()
 
 bool recoverRfidReader()
 {
+  ++rfidResetCount;
+  lastRfidReset = millis();
   digitalWrite(TFT_CS_PIN, HIGH);
   mfrc522.PCD_Reset();
   delay(5);
@@ -1305,8 +1313,14 @@ void setup()
   webServer.on("/canceltag", HTTP_POST, handleCancelTag);
   webServer.on("/rfid/status", HTTP_GET, []() {
     webServer.sendHeader("Cache-Control", "no-store");
-    webServer.send(200, "application/json", rfidHardwareFault ?
-      "{\"hardwareFault\":true}" : "{\"hardwareFault\":false}");
+    String json = "{\"hardwareFault\":" + String(rfidHardwareFault ? "true" : "false");
+    json += ",\"resets\":" + String(rfidResetCount);
+    json += ",\"automaticResets\":" + String(rfidAutoResetCount);
+    json += ",\"faults\":" + String(rfidFaultCount);
+    json += ",\"automaticAttempts\":" + String(rfidAutoAttempts);
+    json += ",\"lastReadAgeMs\":" + (rfidHasRead ? String(uint32_t(millis()-lastRfidRead)) : String("null"));
+    json += "}";
+    webServer.send(200, "application/json", json);
   });
   webServer.on("/rfid/reset", HTTP_POST, []() {
     if (rfidAction != RfidAction::Passive || tftTransferMode.length() || fwUpdateActive) {
@@ -1314,6 +1328,7 @@ void setup()
       return;
     }
     previewUntil = 0;
+    rfidAutoAttempts = 0;
     const bool ok = recoverRfidReader();
     screenStatus(ok ? "READY" : "RFID ERROR");
     webServer.send(ok ? 200 : 503, "text/plain", ok ? "RFID reset complete" : "RFID health check failed");
@@ -1431,7 +1446,7 @@ void loop()
     if (c == '\n' || c == '\r') {
       if (!discardCliLine && !cliBuffer.isEmpty()) {
         // Diagnostics must not interrupt an armed tag operation or a transfer.
-        if (rfidAction != RfidAction::Passive || tagHeld || tftTransferMode.length() || fwUpdateActive)
+        if (rfidAction != RfidAction::Passive || (tagHeld && !cliBuffer.equalsIgnoreCase("rfid reset")) || tftTransferMode.length() || fwUpdateActive)
           Serial.println("Device busy; retry diagnostics when idle");
         else cliProcessCommand(cliBuffer);
       }
@@ -1445,18 +1460,31 @@ void loop()
   #endif
   webServer.handleClient();
   // Register checks are independent of tag presence; no-tag timeouts are normal.
-  if (rfidAction == RfidAction::Passive && !tftTransferMode.length() &&
+  if (!tftTransferMode.length() &&
       !fwUpdateActive && uint32_t(millis() - lastRfidHealthCheck) >= 2000) {
     lastRfidHealthCheck = millis();
     if (checkRfidHardware()) {
       rfidBadHealthChecks = 0;
       // Keep a confirmed fault latched until an explicit recovery succeeds.
     } else if (rfidBadHealthChecks < 3 && ++rfidBadHealthChecks == 3) {
+      if (!rfidHardwareFault) {
+        ++rfidFaultCount;
+        rfidAutoAttempts = 0;
+        if (rfidAction != RfidAction::Passive) failRfidPresentation();
+      }
       rfidHardwareFault = true;
       screenStatus("RFID ERROR");
     }
   }
   if (rfidHardwareFault) {
+    if (rfidAction == RfidAction::Passive && !tftTransferMode.length() &&
+        !fwUpdateActive && rfidAutoAttempts < RFID_MAX_AUTO_ATTEMPTS &&
+        uint32_t(millis() - lastRfidReset) >= RFID_RECOVERY_INTERVAL) {
+      ++rfidAutoAttempts;
+      ++rfidAutoResetCount;
+      const bool ok = recoverRfidReader();
+      screenStatus(ok ? "READY" : "RFID ERROR");
+    }
     drawDisplay();
     return;
   }
@@ -1604,6 +1632,8 @@ void loop()
       lastReadColor=scanColor;lastReadWeight=scanWeight;
       screenStatus(explicitRead ? "TAG READ" : "PASSIVE READ");
       if (!explicitRead) previewUntil=millis()+6700;
+      rfidHasRead = true;
+      lastRfidRead = millis();
       Serial.printf("Read OK: materialType=%s color=%s weight=%s printerType=%s\n",
                     scanMaterial.c_str(), scanColor.c_str(), scanWeight.c_str(), scanPrinter.c_str());
       tone(SPK_PIN, 1000, 200);
@@ -2073,6 +2103,10 @@ void handleFwUpdate()
 
 // RFID operation controls ONLY; no database or printer operations.
 void handleWriteTag() {
+  if (rfidHardwareFault) {
+    webServer.send(503, "text/plain", "RFID hardware fault; reset reader first");
+    return;
+  }
   if(!writeSelectionApplied) {
     webServer.send(409,"text/plain","Apply filament selection before arming write");return;
   }
@@ -2091,6 +2125,10 @@ void handleCancelTag() {
 
 void handleReadTag()
 {
+  if (rfidHardwareFault) {
+    webServer.send(503, "text/plain", "RFID hardware fault; reset reader first");
+    return;
+  }
   rfidAction=RfidAction::Read;
   previewUntil=0;
   readArmed = true;
