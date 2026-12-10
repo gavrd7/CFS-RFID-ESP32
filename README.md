@@ -198,3 +198,22 @@ You can print the same case used for the **tested XIAO build**. The files are in
 **Licensing:** [AGPL-3.0-only](LICENSE) applies **only to original contributions that this project's author owns** (including original documentation and enclosure designs). It does **not** cover inherited DnG-Crafts Arduino code, bundled third-party sources or Creality logos. See [LICENSE-SCOPE.md](LICENSE-SCOPE.md) for the exact boundaries and [upstream licensing notes](docs/UPSTREAM_AND_LICENSE.md) for outstanding permissions. **Do not assume the complete firmware is AGPL-licensed.**
 
 *This is a community hardware/firmware project, not an official Creality product.*
+
+
+## RFID recovery and troubleshooting
+
+If the web interface is reachable but tags are not detected, remove the tag and cancel any armed operation. Use **Reset RFID** in Settings, or the recovery button on the home page when a hardware fault is detected. This resets the reader without erasing Wi-Fi or printer settings.
+
+The firmware checks reader registers periodically and attempts up to three automatic hardware recoveries with a ten-second interval. Repeated protocol failures can also request recovery after tag removal. No-tag timeouts and unsupported tag types are not hardware faults. A successful register check does not prove that the antenna or tag is working.
+
+Serial diagnostics: `rfid reset` and `rfid health`. Counters are since boot and include startup recovery.
+
+### Recovery validation checklist
+
+- Cold boot with and without a tag; verify passive and armed reads.
+- Present an unreadable tag, remove it, then present a known-good tag.
+- Verify failed armed writes are cancelled, never automatically replayed.
+- Disconnect the RFID module with power off, boot, and verify the home warning and bounded recovery attempts.
+- Power off before reconnecting the module; verify normal operation after boot.
+- Verify manual reset, serial diagnostics, Wi-Fi settings, display and printer transfer remain functional.
+- Compile all supported board profiles and validate OTA on the reference XIAO ESP32-C6 before release.
