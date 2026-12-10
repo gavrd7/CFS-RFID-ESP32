@@ -204,7 +204,7 @@ You can print the same case used for the **tested XIAO build**. The files are in
 
 If the web interface is reachable but tags are not detected, remove the tag and cancel any armed operation. Use **Reset RFID** in Settings, or the recovery button on the home page when a hardware fault is detected. This resets the reader without erasing Wi-Fi or printer settings.
 
-The firmware checks reader registers periodically. Hardware faults and repeated protocol failures share a maximum of three automatic resets, at least ten seconds apart. Protocol recovery waits for the reader to see the tag removed. A successful tag read or acknowledged write, or an explicit manual reset, starts a fresh budget. Passing register checks alone does not restart the budget or prove that a tag can be read. Normal tag absence and unsupported tag types are not hardware faults. Resets wait for printer database transfers and firmware uploads to finish.
+The firmware checks reader registers periodically. Hardware faults and repeated protocol failures share a maximum of three automatic resets, at least ten seconds apart. Protocol recovery waits for the reader to see the tag removed. A successful tag read or an explicit manual reset, starts a fresh budget. Passing register checks alone does not restart the budget or prove that a tag can be read. Normal tag absence and unsupported tag types are not hardware faults. Resets wait while the existing transfer indicator is active or a firmware upload is in progress. Direct printer database transfers remain independent of RFID recovery.
 
 Serial diagnostics: `rfid reset` and `rfid health`. Counters are since boot and include startup recovery.
 

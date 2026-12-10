@@ -101,8 +101,6 @@ const unsigned int SSH_TASK_STACK = 40960;
 WiFiServer rawServer(RAW_SERVER_PORT);
 static SemaphoreHandle_t jobReadySem;
 static SemaphoreHandle_t jobDoneSem;
-// Serialize RFID resets with real raw printer transfers, even without a browser.
-static SemaphoreHandle_t rfidResetTransferGate;
 static bool jobResultOk = false;
 static String jobResultMsg;
 static bool jobIsTest = false;
@@ -1090,9 +1088,7 @@ static void sshTask(void *pvParameters)
     // 1. Any raw streaming client waiting? (non-blocking check)
     WiFiClient rawClient = rawServer.available();
     if (rawClient && rawClient.connected()) {
-      if (rfidResetTransferGate) xSemaphoreTake(rfidResetTransferGate, portMAX_DELAY);
       handleRawRequest(rawClient);
-      if (rfidResetTransferGate) xSemaphoreGive(rfidResetTransferGate);
       continue;
     }
 
@@ -1213,8 +1209,7 @@ static RfidResetResult tryRfidReset(bool manual, bool protocol)
 {
   if (rfidAction != RfidAction::Passive || tftTransferMode.length() || fwUpdateActive ||
       (!manual && (rfidAutoAttempts >= RFID_MAX_AUTO_ATTEMPTS ||
-       !rfidRecoveryIntervalElapsed(millis(), lastRfidReset, RFID_RECOVERY_INTERVAL))) ||
-      !rfidResetTransferGate || xSemaphoreTake(rfidResetTransferGate, 0) != pdTRUE)
+       !rfidRecoveryIntervalElapsed(millis(), lastRfidReset, RFID_RECOVERY_INTERVAL))))
     return RfidResetResult::Busy;
   if (manual) {
     rfidAutoAttempts = 0;
@@ -1225,7 +1220,6 @@ static RfidResetResult tryRfidReset(bool manual, bool protocol)
     if (protocol) ++rfidProtocolRecoveryCount;
   }
   const bool ok = resetRfidHardware();
-  xSemaphoreGive(rfidResetTransferGate);
   screenStatus(ok ? "READY" : "RFID ERROR");
   return ok ? RfidResetResult::Recovered : RfidResetResult::Failed;
 }
@@ -1269,7 +1263,6 @@ void setup()
   screenInit();
   // Match the proven serial recovery sequence after both SPI devices are ready.
   if (!resetRfidHardware()) screenStatus("RFID ERROR");
-  else screenStatus("READY");
   key = {255, 255, 255, 255, 255, 255};
   pinMode(SPK_PIN, OUTPUT);
   if (AP_SSID == "" || AP_PASS == "")
@@ -1417,7 +1410,6 @@ void setup()
 
   jobReadySem = xSemaphoreCreateBinary();
   jobDoneSem = xSemaphoreCreateBinary();
-  rfidResetTransferGate = xSemaphoreCreateMutex();
   rawServer.begin();
   xTaskCreatePinnedToCore(
     sshTask, "sshTask", SSH_TASK_STACK, NULL,
@@ -1608,7 +1600,8 @@ void loop()
   {
     Serial.printf("Unsupported PICC type: %d\n", (int)piccType);
     tone(SPK_PIN, 400, 400);
-    failRfidPresentation(false);
+    screenStatus("RFID ERROR");
+    startRfidCooldown();
     return;
   }
 
@@ -1619,17 +1612,11 @@ void loop()
   if (status != MFRC522::STATUS_OK)
   {
     Serial.printf("Default-key auth failed: %s - retrying with computed key\n", mfrc522.GetStatusCodeName(status));
-    mfrc522.PCD_StopCrypto1();
-    if (!mfrc522.PICC_IsNewCardPresent() || !mfrc522.PICC_ReadCardSerial()) {
+    if (!mfrc522.PICC_IsNewCardPresent()) {
       failRfidPresentation();
       return;
     }
-    String retryUid;
-    for (byte i = 0; i < mfrc522.uid.size; ++i) {
-      if (mfrc522.uid.uidByte[i] < 0x10) retryUid += "0";
-      retryUid += String(mfrc522.uid.uidByte[i], HEX);
-    }
-    if (retryUid != tapUid) {
+    if (!mfrc522.PICC_ReadCardSerial()) {
       failRfidPresentation();
       return;
     }
@@ -1763,9 +1750,6 @@ void loop()
   mfrc522.PICC_HaltA();
   mfrc522.PCD_StopCrypto1();
   if(writeOk) {
-    rfidProtocolErrors = 0;
-    rfidProtocolRecoveryPending = false;
-    rfidAutoAttempts = 0;
     Serial.println("Write complete (write commands acknowledged; not read-back verified)");
     screenStatus("WRITE COMPLETE");
     tone(SPK_PIN, 1000, 200);
@@ -2189,7 +2173,7 @@ void handleWriteTag() {
 void handleCancelTag() {
   rfidAction=RfidAction::Passive;
   readArmed=false;previewUntil=0;
-  screenStatus(rfidHardwareFault ? "RFID ERROR" : "READY");
+  screenStatus("READY");
   webServer.send(200,"text/plain","CANCELLED");
 }
 

@@ -17,9 +17,12 @@ def section(start, end):
 recovery = section("static bool rfidHardwareFault", "\nvoid setup()")
 failure = section("static void failRfidPresentation", "\nvoid loop()")
 transfer = section("static void sshTask(", "static void setCorsHeaders()")
-assert "xSemaphoreTake(rfidResetTransferGate, portMAX_DELAY);\n      handleRawRequest(rawClient);\n      if (rfidResetTransferGate) xSemaphoreGive(rfidResetTransferGate);" in transfer
+# RFID recovery deliberately does not change the printer task or wait on it.
+assert "if (rawClient && rawClient.connected()) {\n      handleRawRequest(rawClient);\n      continue;" in transfer
+assert "rfidResetTransferGate" not in source
 health = section("  // Register checks are independent", "  if (previewUntil &&")
 scan = section("  // Cooling down after", '  String tapUid = "";')
+unsupported = section("  if (piccType !=", "  createKey();")
 cxx = r'''
 #include <cassert>
 #include <cstdint>
@@ -36,17 +39,8 @@ static unsigned long nextPresenceCheck, previewUntil, tagCooldownUntil;
 static uint8_t absentChecks;
 static uint32_t now;
 static unsigned wakes, halts, cryptoStops, resets, selections;
-static bool rawTransfer, gateTaken;
-static int sem;
-static int* rfidResetTransferGate = &sem;
-static constexpr int pdTRUE = 1, TFT_CS_PIN = 1, HIGH = 1;
-static int xSemaphoreTake(int*, int ticks) {
-    assert(ticks == 0);
-    if (rawTransfer || gateTaken) return 0;
-    gateTaken = true;
-    return pdTRUE;
-}
-static void xSemaphoreGive(int*) { assert(gateTaken); gateTaken = false; }
+static constexpr int TFT_CS_PIN = 1, HIGH = 1, SPK_PIN = 1;
+static void tone(int, int, int) {}
 static uint32_t millis() { return now; }
 static void delay(int) {}
 static void digitalWrite(int, int) {}
@@ -54,10 +48,11 @@ static void drawDisplay() {}
 static void screenStatus(const char*) {}
 struct Console {
     void println(const char*) {}
-    void printf(const char*, byte, byte) {}
+    template<typename... Args> void printf(const char*, Args...) {}
 } Serial;
 struct MFRC522 {
     enum {VersionReg, TxControlReg};
+    enum PICC_Type {PICC_TYPE_MIFARE_MINI, PICC_TYPE_MIFARE_1K, PICC_TYPE_MIFARE_4K, PICC_TYPE_UNKNOWN};
     enum StatusCode { STATUS_OK, STATUS_COLLISION, STATUS_TIMEOUT };
     byte version = 0x92, antenna = 3;
     bool present = false;
@@ -75,16 +70,25 @@ struct MFRC522 {
 ''' + recovery + failure + '\nstatic void tick() {\n' + health + scan + r'''
     assert(false && "fixture does not model successful RFID I/O");
 }
+static void presentUnsupportedTag() {
+    const auto piccType = MFRC522::PICC_TYPE_UNKNOWN;
+''' + unsupported + r'''
+    assert(false && "unsupported tag must not enter authentication");
+}
 int main() {
     assert(!rfidHasRead && lastRfidRead == 0);
     // No-tag polling, even over several register checks, never consumes an attempt.
     for (now = 2000; now <= 16000; now += 2000) tick();
     assert(!rfidHardwareFault && resets == 0 && selections == 0);
-    // Unsupported tags use the real failure cleanup without counting a protocol error.
+    // An unsupported tag isn't a failed write. Preserve the armed operation
+    // and the original early return without treating it as a hardware fault.
     rfidAction = RfidAction::Write;
     assert(tryRfidReset(true) == RfidResetResult::Busy);
-    failRfidPresentation(false);
-    assert(rfidAction == RfidAction::Passive && rfidProtocolErrors == 0 && cryptoStops == 1);
+    presentUnsupportedTag();
+    assert(rfidAction == RfidAction::Write && rfidProtocolErrors == 0 && cryptoStops == 0);
+    // Genuine failed selection/authentication cancels the arm and cleans up.
+    failRfidPresentation();
+    assert(rfidAction == RfidAction::Passive && rfidProtocolErrors == 1 && cryptoStops == 1);
     // Three consecutive bad health checks latch the fault and terminate the armed read.
     mfrc522.version = 0xff;
     rfidAction = RfidAction::Read;
@@ -97,9 +101,11 @@ int main() {
     assert(rfidHardwareFault && rfidFaultCount == 1 && readReady && readError && !readArmed);
     assert(rfidAction == RfidAction::Passive && resets == 0);
     now += 4000;
-    rawTransfer = true; tick(); assert(resets == 0 && rfidAutoAttempts == 0);
+    // Respect the existing UI transfer indicator without coupling to the
+    // separate raw printer streaming task.
+    tftTransferMode = "push"; tick(); assert(resets == 0 && rfidAutoAttempts == 0);
     assert(tryRfidReset(true) == RfidResetResult::Busy);
-    rawTransfer = false;
+    tftTransferMode.clear();
     fwUpdateActive = true; tick(); assert(resets == 0);
     assert(tryRfidReset(true) == RfidResetResult::Busy);
     fwUpdateActive = false;
