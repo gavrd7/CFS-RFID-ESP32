@@ -22,6 +22,7 @@ Built around an **ESP32-C6 or ESP32-S3 development board**, an **RC522 RFID read
 - **Read or write on demand:** Open the web page and choose the action you want. The device **does not write tags automatically**.
 - **Choose filament details:** Select an existing filament or create a custom entry using the web interface.
 - **See information on the screen:** The TFT shows material names, filament colours, tag status and confirmations.
+- **Automatic display sleep:** Settings → Display offers 30 minutes (default), 1 hour, 3 hours or Never. The LCD controller sleeps while the reader and web interface remain active; scanning a tag wakes the screen. On existing wiring the LED backlight remains powered, so a dimly illuminated black screen is normal. No wiring changes are required.
 - **Sync with a printer:** Use the web interface to manually download material information from your printer or send updated entries back to it.
 - **Troubleshoot over USB:** Use the serial diagnostic CLI for system information, temperatures, CPU frequency, Wi-Fi, RFID, TFT and LED tests.
 - **Choose an AP policy:** Keep the access point enabled, disable it, or automatically switch it off when Wi-Fi is stable and restore it if connectivity is lost.
