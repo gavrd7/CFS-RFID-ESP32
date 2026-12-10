@@ -1367,6 +1367,29 @@ static const char indexData[] PROGMEM = R"==(<!DOCTYPE html>
         <div class="mv-action-row mv-settings-actions">
           <input id="savecfg" type="button" class="btn" value="Save Settings" onClick="saveConf();">
         </div>
+        <div class="mv-action-row mv-settings-actions">
+          <h3>RFID recovery</h3>
+          <p>Remove the tag and cancel any armed read or write before resetting the reader. Wi-Fi and saved settings are retained.</p>
+          <button id="rfidResetButton" type="button" class="btn" onclick="resetRfidReader()">Reset RFID</button>
+          <p id="rfidResetResult" role="status" aria-live="polite"></p>
+          <script>
+            async function resetRfidReader() {
+              const button = document.getElementById("rfidResetButton");
+              const result = document.getElementById("rfidResetResult");
+              button.disabled = true;
+              result.textContent = "Resetting RFID reader...";
+              try {
+                const response = await fetch("/rfid/reset", {method: "POST"});
+                const message = await response.text();
+                result.textContent = response.ok ? message : "Reset failed: " + message;
+              } catch (error) {
+                result.textContent = "Unable to contact reader. Check connection before retrying.";
+              } finally {
+                button.disabled = false;
+              }
+            }
+          </script>
+        </div>
       </div>
     </center>
   </dialog>
