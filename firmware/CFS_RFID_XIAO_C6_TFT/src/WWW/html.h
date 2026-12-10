@@ -1377,6 +1377,7 @@ static const char indexData[] PROGMEM = R"==(<!DOCTYPE html>
           <h3>Display</h3>
           <label for="displayTimeout">Screen timeout</label>
           <select id="displayTimeout" style="width:auto">
+            <option value="test10">10 seconds (test only)</option>
             <option value="30">30 minutes</option>
             <option value="60">1 hour</option>
             <option value="180">3 hours</option>
