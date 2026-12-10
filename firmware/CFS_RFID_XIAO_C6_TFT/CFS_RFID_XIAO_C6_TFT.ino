@@ -1157,6 +1157,10 @@ static uint32_t rfidResetCount = 0, rfidAutoResetCount = 0, rfidFaultCount = 0;
 static uint32_t lastRfidRead = 0, lastRfidReset = 0;
 static bool rfidHasRead = false;
 static uint8_t rfidAutoAttempts = 0;
+static uint8_t rfidProtocolErrors = 0;
+static uint32_t rfidProtocolRecoveryCount = 0;
+static bool rfidProtocolRecoveryPending = false;
+static constexpr uint8_t RFID_PROTOCOL_ERROR_LIMIT = 3;
 static constexpr uint8_t RFID_MAX_AUTO_ATTEMPTS = 3;
 static constexpr uint32_t RFID_RECOVERY_INTERVAL = 10000;
 
@@ -1186,6 +1190,8 @@ bool recoverRfidReader()
   Serial.printf("RFID recovery: VersionReg=0x%02X TxControlReg=0x%02X\n", ver, tx);
   rfidHardwareFault = !(ver != 0 && ver != 0xFF && (tx & 0x03) == 0x03);
   rfidBadHealthChecks = 0;
+  rfidProtocolErrors = 0;
+  rfidProtocolRecoveryPending = false;
   lastRfidHealthCheck = millis();
   return !rfidHardwareFault;
 }
@@ -1318,6 +1324,7 @@ void setup()
     json += ",\"automaticResets\":" + String(rfidAutoResetCount);
     json += ",\"faults\":" + String(rfidFaultCount);
     json += ",\"automaticAttempts\":" + String(rfidAutoAttempts);
+    json += ",\"protocolRecoveries\":" + String(rfidProtocolRecoveryCount);
     json += ",\"lastReadAgeMs\":" + (rfidHasRead ? String(uint32_t(millis()-lastRfidRead)) : String("null"));
     json += "}";
     webServer.send(200, "application/json", json);
@@ -1409,8 +1416,11 @@ static void serviceAutomaticAP() {
 }
 
 // End failed presentations without leaving Crypto1 or an armed write active.
-static void failRfidPresentation()
+static void failRfidPresentation(bool protocolError = true)
 {
+  if (protocolError && rfidProtocolErrors < RFID_PROTOCOL_ERROR_LIMIT &&
+      ++rfidProtocolErrors == RFID_PROTOCOL_ERROR_LIMIT)
+    rfidProtocolRecoveryPending = true;
   mfrc522.PICC_HaltA();
   mfrc522.PCD_StopCrypto1();
   const bool writing = rfidAction == RfidAction::Write;
@@ -1448,7 +1458,11 @@ void loop()
         // Diagnostics must not interrupt an armed tag operation or a transfer.
         if (rfidAction != RfidAction::Passive || (tagHeld && !cliBuffer.equalsIgnoreCase("rfid reset")) || tftTransferMode.length() || fwUpdateActive)
           Serial.println("Device busy; retry diagnostics when idle");
-        else cliProcessCommand(cliBuffer);
+        else if (cliBuffer.equalsIgnoreCase("rfid health")) {
+          Serial.printf("RFID health: fault=%d resets=%lu automatic=%lu faults=%lu protocolRecoveries=%lu\n",
+            int(rfidHardwareFault), (unsigned long)rfidResetCount, (unsigned long)rfidAutoResetCount,
+            (unsigned long)rfidFaultCount, (unsigned long)rfidProtocolRecoveryCount);
+        } else cliProcessCommand(cliBuffer);
       }
       cliBuffer.clear();
       discardCliLine = false;
@@ -1486,6 +1500,15 @@ void loop()
       screenStatus(ok ? "READY" : "RFID ERROR");
     }
     drawDisplay();
+    return;
+  }
+  if (rfidProtocolRecoveryPending && rfidAction == RfidAction::Passive &&
+      !tagHeld && !tftTransferMode.length() && !fwUpdateActive &&
+      uint32_t(millis() - lastRfidReset) >= RFID_RECOVERY_INTERVAL) {
+    ++rfidProtocolRecoveryCount;
+    ++rfidAutoResetCount;
+    const bool ok = recoverRfidReader();
+    screenStatus(ok ? "READY" : "RFID ERROR");
     return;
   }
   if (previewUntil && (int32_t)(millis()-previewUntil)>=0) {
@@ -1540,7 +1563,7 @@ void loop()
   {
     Serial.printf("Unsupported PICC type: %d\n", (int)piccType);
     tone(SPK_PIN, 400, 400);
-    failRfidPresentation();
+    failRfidPresentation(false);
     return;
   }
 
@@ -1632,6 +1655,8 @@ void loop()
       lastReadColor=scanColor;lastReadWeight=scanWeight;
       screenStatus(explicitRead ? "TAG READ" : "PASSIVE READ");
       if (!explicitRead) previewUntil=millis()+6700;
+      rfidProtocolErrors = 0;
+      rfidProtocolRecoveryPending = false;
       rfidHasRead = true;
       lastRfidRead = millis();
       Serial.printf("Read OK: materialType=%s color=%s weight=%s printerType=%s\n",
