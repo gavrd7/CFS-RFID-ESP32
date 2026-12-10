@@ -1369,24 +1369,44 @@ static const char indexData[] PROGMEM = R"==(<!DOCTYPE html>
               <small style="display:block;opacity:0.7;line-height:1.4;margin-top:6px;">Stored locally on the reader. Leave blank to retain the previous password. Re-enter after migrating from a firmware with a compiled-in password.</small>
             </td>
           </tr>
-        </table>
-        <div class="mv-action-row mv-settings-actions">
-          <input id="savecfg" type="button" class="btn" value="Save Settings" onClick="saveConf();">
-        </div>
-        <div class="mv-action-row mv-settings-actions">
-          <h3>Display</h3>
-          <label for="displayTimeout">Screen timeout</label>
-          <select id="displayTimeout" style="width:auto">
+          <tr>
+            <th colspan="2"><center>Display</center></th>
+          </tr>
+          <tr>
+            <td><label for="displayTimeout">SCREEN TIMEOUT:</label></td>
+            <td>
+              <select id="displayTimeout">
             <option value="test10">10 seconds (test only)</option>
             <option value="30">30 minutes</option>
             <option value="60">1 hour</option>
             <option value="180">3 hours</option>
             <option value="0">Never</option>
           </select>
-          <button type="button" class="btn" onclick="saveDisplayTimeout()">Save Display Setting</button>
-          <p id="displayTimeoutStatus" role="status">Loading display setting...</p>
-          <p>Scan a tag to wake the display. The reader stays online.</p>
-          <script>
+              <small style="display:block;opacity:0.7;line-height:1.4;margin-top:6px;">Scan a tag to wake the display. The reader stays online.</small>
+              <button type="button" class="btn" onclick="saveDisplayTimeout()">Save Display Setting</button>
+              <small id="displayTimeoutStatus" role="status" style="display:block;">Loading display setting...</small>
+            </td>
+          </tr>
+          <tr>
+            <th colspan="2"><center>RFID Recovery</center></th>
+          </tr>
+          <tr>
+            <td>RFID HEALTH:</td>
+            <td><small id="rfidHealthDetails" role="status" style="display:block;line-height:1.4;overflow-wrap:anywhere;">Checking RFID health...</small></td>
+          </tr>
+          <tr>
+            <td>RFID RESET:</td>
+            <td>
+              <button id="rfidResetButton" type="button" class="btn" onclick="resetRfidReader()">Reset RFID</button>
+              <small style="display:block;opacity:0.7;line-height:1.4;margin-top:6px;">Remove the tag and cancel any armed read or write before resetting the reader. Wi-Fi and saved settings are retained.</small>
+              <small id="rfidResetResult" role="status" aria-live="polite" style="display:block;"></small>
+            </td>
+          </tr>
+        </table>
+        <div class="mv-action-row mv-settings-actions">
+          <input id="savecfg" type="button" class="btn" value="Save Settings" onClick="saveConf();">
+        </div>
+        <script>
             async function loadDisplayTimeout() {
               try {
                 const response = await fetch("/display/timeout", {cache:"no-store"});
@@ -1405,14 +1425,7 @@ static const char indexData[] PROGMEM = R"==(<!DOCTYPE html>
             }
             loadDisplayTimeout();
           </script>
-        </div>
-        <div class="mv-action-row mv-settings-actions">
-          <h3>RFID recovery</h3>
-          <p id="rfidHealthDetails" role="status">Checking RFID health...</p>
-          <p>Remove the tag and cancel any armed read or write before resetting the reader. Wi-Fi and saved settings are retained.</p>
-          <button id="rfidResetButton" type="button" class="btn" onclick="resetRfidReader()">Reset RFID</button>
-          <p id="rfidResetResult" role="status" aria-live="polite"></p>
-          <script>
+        <script>
             async function refreshRfidHealth() {
               try {
                 const response = await fetch("/rfid/status", {cache:"no-store"});
@@ -1454,7 +1467,6 @@ static const char indexData[] PROGMEM = R"==(<!DOCTYPE html>
               }
             }
           </script>
-        </div>
       </div>
     </center>
   </dialog>
