@@ -143,7 +143,7 @@ static uint32_t displayLastActivity = 0;
 static bool displayAsleep = false;
 
 static bool validDisplayTimeout(const String &value) {
-  return value == "0" || value == "30" || value == "60" || value == "180";
+  return value == "test10" || value == "0" || value == "30" || value == "60" || value == "180";
 }
 static void noteDisplayActivity() {
   displayLastActivity = millis();
@@ -154,11 +154,11 @@ static void loadDisplayTimeout() {
   String value = file.readString();
   file.close();
   value.trim();
-  if (validDisplayTimeout(value)) displayTimeoutMinutes = value.toInt();
+  if (validDisplayTimeout(value)) displayTimeoutMinutes = value == "test10" ? 65535 : value.toInt();
 }
 static void handleDisplayTimeout() {
   if (webServer.method() == HTTP_GET) {
-    webServer.send(200, "text/plain", String(displayTimeoutMinutes));
+    webServer.send(200, "text/plain", (displayTimeoutMinutes == 65535 ? String("test10") : String(displayTimeoutMinutes)));
     return;
   }
   String value = webServer.arg("minutes");
@@ -177,7 +177,7 @@ static void handleDisplayTimeout() {
     webServer.send(500, "text/plain", "Unable to save timeout");
     return;
   }
-  displayTimeoutMinutes = value.toInt();
+  displayTimeoutMinutes = value == "test10" ? 65535 : value.toInt();
   noteDisplayActivity();
   webServer.send(200, "text/plain", value);
 }
@@ -309,7 +309,7 @@ void drawDisplay() {
   const bool busy = rfidAction != RfidAction::Passive || tftTransferMode.length() || fwUpdateActive;
   if (busy) noteDisplayActivity();
   const bool shouldSleep = displayTimeoutMinutes != 0 &&
-    (uint32_t)(millis() - displayLastActivity) >= uint32_t(displayTimeoutMinutes) * 60000UL;
+    (uint32_t)(millis() - displayLastActivity) >= (displayTimeoutMinutes == 65535 ? 10000UL : uint32_t(displayTimeoutMinutes) * 60000UL);
   if (shouldSleep != displayAsleep) {
     digitalWrite(RFID_SS_PIN,HIGH);
     tft.enableDisplay(!shouldSleep);
