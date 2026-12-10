@@ -68,11 +68,11 @@ extern String AP_PASS;
 
 // Function to reset RFID device
 
+bool recoverRfidReader();
+
 inline void cliDefaultRfidReset()
 {
-    CLI_RFID_OBJ.PCD_Reset();
-    delay(5);
-    CLI_RFID_OBJ.PCD_Init();
+    recoverRfidReader();
 }
 
 // Function to restore screen after tests
