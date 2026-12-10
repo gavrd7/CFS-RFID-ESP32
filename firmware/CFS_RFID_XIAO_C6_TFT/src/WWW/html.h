@@ -1157,6 +1157,12 @@ static const char indexData[] PROGMEM = R"==(<!DOCTYPE html>
         </div>
       </header>
       <p class="mv-intro">Select and apply filament settings, or read an existing CFS tag. Manage templates and printer synchronisation under Settings &gt; Material Database.</p>
+      <section id="rfidFaultNotice" hidden style="max-width:860px;margin:0 auto 16px;padding:12px;border:1px solid #b45309;border-radius:8px;text-align:left;">
+        <strong>RFID hardware error</strong>
+        <p>The reader is not responding correctly. Remove any tag and reset the RFID module.</p>
+        <button id="homeRfidResetButton" type="button" class="btn" onclick="resetRfidReader(true)">Reset RFID</button>
+        <p id="homeRfidResetResult" role="status" aria-live="polite"></p>
+      </section>
       <table>
         <tr>
           <td>
@@ -1373,9 +1379,24 @@ static const char indexData[] PROGMEM = R"==(<!DOCTYPE html>
           <button id="rfidResetButton" type="button" class="btn" onclick="resetRfidReader()">Reset RFID</button>
           <p id="rfidResetResult" role="status" aria-live="polite"></p>
           <script>
-            async function resetRfidReader() {
-              const button = document.getElementById("rfidResetButton");
-              const result = document.getElementById("rfidResetResult");
+            async function refreshRfidHealth() {
+              try {
+                const response = await fetch("/rfid/status", {cache:"no-store"});
+                if (!response.ok) return;
+                const state = await response.json();
+                document.getElementById("rfidFaultNotice").hidden = !state.hardwareFault;
+              } catch (error) { /* Keep the last known fault visible. */ }
+            }
+            window.addEventListener("DOMContentLoaded", () => {
+              refreshRfidHealth();
+              setInterval(refreshRfidHealth, 3000);
+            });
+            let rfidResetInProgress = false;
+            async function resetRfidReader(home = false) {
+              if (rfidResetInProgress) return;
+              rfidResetInProgress = true;
+              const button = document.getElementById(home ? "homeRfidResetButton" : "rfidResetButton");
+              const result = document.getElementById(home ? "homeRfidResetResult" : "rfidResetResult");
               button.disabled = true;
               result.textContent = "Resetting RFID reader...";
               try {
@@ -1386,6 +1407,8 @@ static const char indexData[] PROGMEM = R"==(<!DOCTYPE html>
                 result.textContent = "Unable to contact reader. Check connection before retrying.";
               } finally {
                 button.disabled = false;
+                rfidResetInProgress = false;
+                refreshRfidHealth();
               }
             }
           </script>
