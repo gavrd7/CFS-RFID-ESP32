@@ -1572,16 +1572,8 @@ void loop()
   if (!mfrc522.PICC_IsNewCardPresent())
     return;
 
-  if (!mfrc522.PICC_ReadCardSerial()) {
-    // REQA saw a tag, even though selection failed. Observe removal before
-    // any protocol reset or another attempt at the same presentation.
-    tagHeld = true;
-    heldUid = "";
-    absentChecks = 0;
-    nextPresenceCheck = millis() + 300;
-    failRfidPresentation();
+  if (!mfrc522.PICC_ReadCardSerial())
     return;
-  }
 
   String tapUid = "";
   for (byte i = 0; i < mfrc522.uid.size; i++)
@@ -1612,14 +1604,10 @@ void loop()
   if (status != MFRC522::STATUS_OK)
   {
     Serial.printf("Default-key auth failed: %s - retrying with computed key\n", mfrc522.GetStatusCodeName(status));
-    if (!mfrc522.PICC_IsNewCardPresent()) {
-      failRfidPresentation();
+    if (!mfrc522.PICC_IsNewCardPresent())
       return;
-    }
-    if (!mfrc522.PICC_ReadCardSerial()) {
-      failRfidPresentation();
+    if (!mfrc522.PICC_ReadCardSerial())
       return;
-    }
     status = (MFRC522::StatusCode)mfrc522.PCD_Authenticate(MFRC522::PICC_CMD_MF_AUTH_KEY_A, 7, &ekey, &(mfrc522.uid));
     if (status != MFRC522::STATUS_OK)
     {

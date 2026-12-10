@@ -23,6 +23,10 @@ assert "rfidResetTransferGate" not in source
 health = section("  // Register checks are independent", "  if (previewUntil &&")
 scan = section("  // Cooling down after", '  String tapUid = "";')
 unsupported = section("  if (piccType !=", "  createKey();")
+# Compile only the two early re-selection checks, not authentication or tag writes.
+reselect_start = source.index("\n", source.index('    Serial.printf("Default-key auth failed:')) + 1
+reselect = source[reselect_start:source.index("    status = (MFRC522::StatusCode)mfrc522.PCD_Authenticate", reselect_start)]
+
 cxx = r'''
 #include <cassert>
 #include <cstdint>
@@ -68,7 +72,11 @@ struct MFRC522 {
     StatusCode PICC_WakeupA(byte*, byte*) { ++wakes; return present ? STATUS_OK : STATUS_TIMEOUT; }
 } mfrc522;
 ''' + recovery + failure + '\nstatic void tick() {\n' + health + scan + r'''
-    assert(false && "fixture does not model successful RFID I/O");
+  assert(false && "fixture does not model successful RFID I/O");
+}
+static void reselectForComputedKey() {
+''' + reselect + r'''
+    assert(false && "fixture only exercises failed re-selection");
 }
 static void presentUnsupportedTag() {
     const auto piccType = MFRC522::PICC_TYPE_UNKNOWN;
@@ -86,7 +94,7 @@ int main() {
     assert(tryRfidReset(true) == RfidResetResult::Busy);
     presentUnsupportedTag();
     assert(rfidAction == RfidAction::Write && rfidProtocolErrors == 0 && cryptoStops == 0);
-    // Genuine failed selection/authentication cancels the arm and cleans up.
+    // Terminal failure cleanup still cancels the arm.
     failRfidPresentation();
     assert(rfidAction == RfidAction::Passive && rfidProtocolErrors == 1 && cryptoStops == 1);
     // Three consecutive bad health checks latch the fault and terminate the armed read.
@@ -122,12 +130,29 @@ int main() {
     tagHeld = true; heldUid = "deadbeef";
     assert(tryRfidReset(true) == RfidResetResult::Recovered);
     assert(resets == 4 && !tagHeld && heldUid.empty() && !rfidHardwareFault && rfidAutoAttempts == 0);
-    // Exercise the actual select-failure branch and verify a held tag is not selected again.
+    // A transient initial selection miss must not create a held tag or disarm a write.
+    const auto priorHalts = halts, priorStops = cryptoStops;
     mfrc522.present = true;
     rfidAction = RfidAction::Write;
     tick();
-    assert(tagHeld && rfidAction == RfidAction::Passive && rfidProtocolErrors == 1 && selections == 1);
-    now += 3000; tick(); assert(selections == 1);
+    assert(!tagHeld && heldUid.empty() && !absentChecks && !nextPresenceCheck && selections == 1);
+    assert(rfidAction == RfidAction::Write && !tagCooldownUntil && !rfidProtocolErrors);
+    assert(!rfidProtocolRecoveryPending && halts == priorHalts && cryptoStops == priorStops);
+
+    // Re-selection starts with a real held UID. Both transient exits preserve it and the arm.
+    tagHeld = true; heldUid = "01020304"; nextPresenceCheck = now + 300;
+    const auto presenceDeadline = nextPresenceCheck;
+    for (const bool present : {false, true}) {
+        mfrc522.present = present;
+        reselectForComputedKey();
+        assert(tagHeld && heldUid == "01020304" && nextPresenceCheck == presenceDeadline && !absentChecks);
+        assert(rfidAction == RfidAction::Write && !tagCooldownUntil && !rfidProtocolErrors);
+        assert(!rfidProtocolRecoveryPending && halts == priorHalts && cryptoStops == priorStops);
+        assert(selections == (present ? 2u : 1u));
+    }
+
+    // Keep the existing removal check, using the tag already held above.
+    now += 3000; tick(); assert(selections == 2);
     mfrc522.present = false;
     for (int i=0; i<4; ++i) { now += 200; tick(); }
     assert(!tagHeld && wakes >= 5);
