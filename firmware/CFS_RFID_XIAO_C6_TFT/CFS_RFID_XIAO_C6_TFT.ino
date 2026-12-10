@@ -1149,6 +1149,25 @@ static void handleTest()
 }
 
 
+// Shared runtime recovery; callers must ensure no write or transfer is active.
+bool recoverRfidReader()
+{
+  digitalWrite(TFT_CS_PIN, HIGH);
+  mfrc522.PCD_Reset();
+  delay(5);
+  mfrc522.PCD_Init();
+  tagHeld = false;
+  heldUid = "";
+  absentChecks = 0;
+  nextPresenceCheck = 0;
+  tagCooldownUntil = 0;
+  mfrc522.uid.size = 0;
+  const byte ver = mfrc522.PCD_ReadRegister(MFRC522::VersionReg);
+  const byte tx = mfrc522.PCD_ReadRegister(MFRC522::TxControlReg);
+  Serial.printf("RFID recovery: VersionReg=0x%02X TxControlReg=0x%02X\n", ver, tx);
+  return ver != 0 && ver != 0xFF && (tx & 0x03) == 0x03;
+}
+
 void setup()
 {
   Serial.begin(115200);
@@ -1170,6 +1189,9 @@ void setup()
   delay(60);
   Serial.printf("Before TFT: RC522 VersionReg=0x%02X\n",mfrc522.PCD_ReadRegister(MFRC522::VersionReg));
   screenInit();
+  // Match the proven serial recovery sequence after both SPI devices are ready.
+  if (!recoverRfidReader()) screenStatus("RFID ERROR");
+  else screenStatus("READY");
   key = {255, 255, 255, 255, 255, 255};
   pinMode(SPK_PIN, OUTPUT);
   if (AP_SSID == "" || AP_PASS == "")
@@ -1267,6 +1289,16 @@ void setup()
   webServer.on("/readtag", HTTP_POST, handleReadTag);
   webServer.on("/writetag", HTTP_POST, handleWriteTag);
   webServer.on("/canceltag", HTTP_POST, handleCancelTag);
+  webServer.on("/rfid/reset", HTTP_POST, []() {
+    if (rfidAction != RfidAction::Passive || tftTransferMode.length() || fwUpdateActive) {
+      webServer.send(409, "text/plain", "Device busy; cancel armed operation or wait for transfer");
+      return;
+    }
+    previewUntil = 0;
+    const bool ok = recoverRfidReader();
+    screenStatus(ok ? "READY" : "RFID ERROR");
+    webServer.send(ok ? 200 : 503, "text/plain", ok ? "RFID reset complete" : "RFID health check failed");
+  });
   webServer.on("/readresult", HTTP_GET, handleReadResult);
   webServer.on("/display/status",HTTP_GET,handleDisplayStatus);
   webServer.on("/display/transfer",HTTP_POST,handleTftTransfer);
