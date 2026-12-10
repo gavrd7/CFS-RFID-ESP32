@@ -330,6 +330,31 @@ static const char indexData[] PROGMEM = R"==(<!DOCTYPE html>
       line-height:1.5;
       overflow-wrap:anywhere;
     }
+    #cDialog tr.mv-control-top > td:first-child {
+      vertical-align:top;
+    }
+    #cDialog tr.mv-control-top > td:first-child .mv-control-label {
+      display:flex;
+      align-items:center;
+      justify-content:flex-end;
+      min-height:44px;
+      font:inherit;
+    }
+    #cDialog tr.mv-control-top > td:nth-child(2) {
+      vertical-align:top;
+    }
+    #cDialog tr.mv-control-top > td:nth-child(2) > select,
+    #cDialog tr.mv-control-top > td:nth-child(2) > #rfidResetButton {
+      margin:0;
+      min-height:44px;
+      box-sizing:border-box;
+    }
+    @media (max-width:600px) {
+      #cDialog tr.mv-control-top > td:first-child .mv-control-label {
+        min-height:0;
+        justify-content:flex-start;
+      }
+    }
     #cDialog .mv-settings-actions { justify-content:center;margin:20px auto 10px; }
     @media (max-width:600px) {
       #cDialog .main > table { table-layout:auto; }
@@ -1369,17 +1394,62 @@ static const char indexData[] PROGMEM = R"==(<!DOCTYPE html>
               <small style="display:block;opacity:0.7;line-height:1.4;margin-top:6px;">Stored locally on the reader. Leave blank to retain the previous password. Re-enter after migrating from a firmware with a compiled-in password.</small>
             </td>
           </tr>
+          <tr>
+            <th colspan="2"><center>Display</center></th>
+          </tr>
+          <tr class="mv-control-top">
+            <td><label class="mv-control-label" for="displayTimeout">SCREEN TIMEOUT:</label></td>
+            <td>
+              <select id="displayTimeout">
+            <option value="30">30 minutes</option>
+            <option value="60">1 hour</option>
+            <option value="180">3 hours</option>
+            <option value="0">Never</option>
+          </select>
+              <small style="display:block;opacity:0.7;line-height:1.4;margin-top:6px;">Scan a tag to wake the display. The reader stays online.</small>
+              <button type="button" class="btn" onclick="saveDisplayTimeout()">Save Display Setting</button>
+              <small id="displayTimeoutStatus" role="status" style="display:block;">Loading display setting...</small>
+            </td>
+          </tr>
+          <tr>
+            <th colspan="2"><center>RFID Recovery</center></th>
+          </tr>
+          <tr>
+            <td>RFID HEALTH:</td>
+            <td><small id="rfidHealthDetails" role="status" style="display:block;line-height:1.4;overflow-wrap:anywhere;">Checking RFID health...</small></td>
+          </tr>
+          <tr class="mv-control-top">
+            <td><span class="mv-control-label">RFID RESET:</span></td>
+            <td>
+              <button id="rfidResetButton" type="button" class="btn" onclick="resetRfidReader()">Reset RFID</button>
+              <small style="display:block;opacity:0.7;line-height:1.4;margin-top:6px;">Remove the tag and cancel any armed read or write before resetting the reader. Wi-Fi and saved settings are retained.</small>
+              <small id="rfidResetResult" role="status" aria-live="polite" style="display:block;"></small>
+            </td>
+          </tr>
         </table>
         <div class="mv-action-row mv-settings-actions">
           <input id="savecfg" type="button" class="btn" value="Save Settings" onClick="saveConf();">
         </div>
-        <div class="mv-action-row mv-settings-actions">
-          <h3>RFID recovery</h3>
-          <p id="rfidHealthDetails" role="status">Checking RFID health...</p>
-          <p>Remove the tag and cancel any armed read or write before resetting the reader. Wi-Fi and saved settings are retained.</p>
-          <button id="rfidResetButton" type="button" class="btn" onclick="resetRfidReader()">Reset RFID</button>
-          <p id="rfidResetResult" role="status" aria-live="polite"></p>
-          <script>
+        <script>
+            async function loadDisplayTimeout() {
+              try {
+                const response = await fetch("/display/timeout", {cache:"no-store"});
+                if (!response.ok) throw Error("Load failed");
+                document.getElementById("displayTimeout").value = await response.text();
+                document.getElementById("displayTimeoutStatus").textContent = "";
+              } catch(e) { document.getElementById("displayTimeoutStatus").textContent = "Unable to load display setting"; }
+            }
+            async function saveDisplayTimeout() {
+              const status = document.getElementById("displayTimeoutStatus");
+              try {
+                const response = await fetch("/display/timeout", {method:"POST",body:new URLSearchParams({minutes:document.getElementById("displayTimeout").value})});
+                if (!response.ok) throw Error("Save failed");
+                status.textContent = "Display setting saved";
+              } catch(e) { status.textContent = "Unable to save display setting"; }
+            }
+            loadDisplayTimeout();
+          </script>
+        <script>
             async function refreshRfidHealth() {
               try {
                 const response = await fetch("/rfid/status", {cache:"no-store"});
@@ -1421,7 +1491,6 @@ static const char indexData[] PROGMEM = R"==(<!DOCTYPE html>
               }
             }
           </script>
-        </div>
       </div>
     </center>
   </dialog>

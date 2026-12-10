@@ -138,6 +138,49 @@ static const uint16_t SCREEN_BG=0x1082, SCREEN_CARD=0x2145, SCREEN_BLUE=0x2CBB;
 static const uint16_t SCREEN_WHITE=0xFFFF, SCREEN_MUTED=0xAD55;
 static const uint16_t SCREEN_GREEN=0x57D4, SCREEN_RED=0xF965;
 static bool displayReady = false;
+static uint16_t displayTimeoutMinutes = 30;
+static uint32_t displayLastActivity = 0;
+static bool displayAsleep = false;
+
+static bool validDisplayTimeout(const String &value) {
+  return value == "0" || value == "30" || value == "60" || value == "180";
+}
+static void noteDisplayActivity() {
+  displayLastActivity = millis();
+}
+static void loadDisplayTimeout() {
+  File file = LittleFS.open("/display-timeout.ini", "r");
+  if (!file) return;
+  String value = file.readString();
+  file.close();
+  value.trim();
+  if (validDisplayTimeout(value)) displayTimeoutMinutes = value.toInt();
+}
+static void handleDisplayTimeout() {
+  if (webServer.method() == HTTP_GET) {
+    webServer.send(200, "text/plain", String(displayTimeoutMinutes));
+    return;
+  }
+  String value = webServer.arg("minutes");
+  if (!validDisplayTimeout(value)) {
+    webServer.send(400, "text/plain", "Invalid timeout");
+    return;
+  }
+  File file = LittleFS.open("/display-timeout.ini", "w");
+  if (!file) {
+    webServer.send(500, "text/plain", "Unable to save timeout");
+    return;
+  }
+  size_t written = file.print(value);
+  file.close();
+  if (written != value.length()) {
+    webServer.send(500, "text/plain", "Unable to save timeout");
+    return;
+  }
+  displayTimeoutMinutes = value.toInt();
+  noteDisplayActivity();
+  webServer.send(200, "text/plain", value);
+}
 static bool displayDirty = false;
 // A non-blocking 1.7 s operation result overlay.
 static constexpr uint32_t RESULT_SPLASH_MS = 1700;
@@ -263,7 +306,41 @@ void drawDisplay() {
   if(tftTransferMode.length() && millis()-tftTransferLastSeen>90000){
     tftTransferMode="";displayDirty=true;
   }
-  if(!displayDirty)return;
+  const bool busy = rfidAction != RfidAction::Passive || tftTransferMode.length() || fwUpdateActive;
+  if (busy) noteDisplayActivity();
+  const bool shouldSleep = displayTimeoutMinutes != 0 &&
+    (uint32_t)(millis() - displayLastActivity) >= uint32_t(displayTimeoutMinutes) * 60000UL;
+  // Controller-only sleep; the module's hardwired backlight is independent.
+  // Keep the shared SPI bus available to RFID throughout the wake interval.
+  static bool waking = false;
+  static uint32_t transitionStarted = 0;
+  if (waking) {
+    if ((uint32_t)(millis() - transitionStarted) < 120UL) return;
+    digitalWrite(RFID_SS_PIN,HIGH);
+    tft.enableDisplay(true);
+    digitalWrite(TFT_CS_PIN,HIGH);
+    waking = false;
+    displayAsleep = false;
+    displayDirty = true;
+  }
+  if (shouldSleep && !displayAsleep) {
+    digitalWrite(RFID_SS_PIN,HIGH);
+    tft.enableDisplay(false);
+    tft.enableSleep(true);
+    digitalWrite(TFT_CS_PIN,HIGH);
+    displayAsleep = true;
+    transitionStarted = millis();
+  } else if (!shouldSleep && displayAsleep) {
+    // Allow sleep-in to settle before sending sleep-out.
+    if ((uint32_t)(millis() - transitionStarted) < 5UL) return;
+    digitalWrite(RFID_SS_PIN,HIGH);
+    tft.enableSleep(false);
+    digitalWrite(TFT_CS_PIN,HIGH);
+    transitionStarted = millis();
+    waking = true;
+    return;
+  }
+  if(displayAsleep || !displayDirty)return;
   displayDirty=false;
   digitalWrite(RFID_SS_PIN,HIGH);
   tft.fillScreen(SCREEN_BG);
@@ -314,11 +391,13 @@ static void handleTftTransfer() {
   else if(mode=="done")tftTransferMode="";
   else {webServer.send(400,"text/plain","Invalid display mode");return;}
   tftTransferLastSeen=millis();displayDirty=true;
+  noteDisplayActivity();
   webServer.send(200,"text/plain","OK");
 }
 void screenStatus(const String &mode) {
   displayMode=mode;
   displayDirty=true;
+  noteDisplayActivity();
   if(mode=="TAG READ" || mode=="PASSIVE READ")showResultSplash(true,"Tag read successfully");
   else if(mode=="WRITE COMPLETE")showResultSplash(true,"Tag written");
   else if(mode=="READ ERROR")showResultSplash(false,"Tag read failed");
@@ -331,6 +410,7 @@ static void screenInit() {
   digitalWrite(RFID_SS_PIN,HIGH);
   tft.init(240,240);
   tft.setRotation(0);
+  noteDisplayActivity();
   displayReady=true;displayDirty=true;drawDisplay();
   uint8_t ver=mfrc522.PCD_ReadRegister(MFRC522::VersionReg);
   uint8_t tx=mfrc522.PCD_ReadRegister(MFRC522::TxControlReg);
@@ -1254,6 +1334,7 @@ void setup()
   selectAntenna();
   LittleFS.begin(true);
   loadConfig();
+  loadDisplayTimeout();
   pinMode(RFID_SS_PIN,OUTPUT);digitalWrite(RFID_SS_PIN,HIGH);
   pinMode(TFT_CS_PIN,OUTPUT);digitalWrite(TFT_CS_PIN,HIGH);
   SPI.begin(RFID_SCK_PIN, RFID_MISO_PIN, RFID_MOSI_PIN, RFID_SS_PIN);
@@ -1382,6 +1463,8 @@ void setup()
     webServer.send(ok ? 200 : 503, "text/plain", ok ? "RFID reset complete" : "RFID health check failed");
   });
   webServer.on("/readresult", HTTP_GET, handleReadResult);
+  webServer.on("/display/timeout",HTTP_GET,handleDisplayTimeout);
+  webServer.on("/display/timeout",HTTP_POST,handleDisplayTimeout);
   webServer.on("/display/status",HTTP_GET,handleDisplayStatus);
   webServer.on("/display/transfer",HTTP_POST,handleTftTransfer);
   webServer.on("/display/cache",HTTP_POST,handleDisplayCache);
@@ -1572,6 +1655,7 @@ void loop()
   if (!mfrc522.PICC_IsNewCardPresent())
     return;
 
+  noteDisplayActivity();
   if (!mfrc522.PICC_ReadCardSerial())
     return;
 
