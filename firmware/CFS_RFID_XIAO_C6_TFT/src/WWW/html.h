@@ -1375,6 +1375,7 @@ static const char indexData[] PROGMEM = R"==(<!DOCTYPE html>
         </div>
         <div class="mv-action-row mv-settings-actions">
           <h3>RFID recovery</h3>
+          <p id="rfidHealthDetails" role="status">Checking RFID health...</p>
           <p>Remove the tag and cancel any armed read or write before resetting the reader. Wi-Fi and saved settings are retained.</p>
           <button id="rfidResetButton" type="button" class="btn" onclick="resetRfidReader()">Reset RFID</button>
           <p id="rfidResetResult" role="status" aria-live="polite"></p>
@@ -1385,6 +1386,13 @@ static const char indexData[] PROGMEM = R"==(<!DOCTYPE html>
                 if (!response.ok) return;
                 const state = await response.json();
                 document.getElementById("rfidFaultNotice").hidden = !state.hardwareFault;
+                const age = state.lastReadAgeMs == null ? "No successful read since boot" :
+                  Math.floor(state.lastReadAgeMs / 1000) + " seconds since last successful read";
+                document.getElementById("rfidHealthDetails").textContent =
+                  (state.hardwareFault ? "Hardware fault" : "Register checks OK") +
+                  " | Resets since boot: " + state.resets +
+                  " (automatic: " + state.automaticResets + ")" +
+                  " | Detected faults: " + state.faults + " | " + age;
               } catch (error) { /* Keep the last known fault visible. */ }
             }
             window.addEventListener("DOMContentLoaded", () => {
