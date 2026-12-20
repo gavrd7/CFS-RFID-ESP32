@@ -219,3 +219,12 @@ test('filament data stays read-only until the user chooses a destination', () =>
   assert.equal(get('Roll').hidden,false);
   assert.equal(get('Editor').hidden,true);
 });
+
+test('home toolbar places a single offline Spoolman button after Settings', () => {
+  const html = require('node:fs').readFileSync('firmware/CFS_RFID_XIAO_C6_TFT/src/WWW/html.h','utf8');
+  const toolbar = html.split('<div class="mv-tools">')[1].split('</div>')[0];
+  assert.equal(html.match(/id="smOpen"/g).length,1);
+  assert.match(toolbar,/aria-label="Settings"[\s\S]*onclick="openConf\(\)"[\s\S]*id="smOpen" aria-label="Spoolman"/);
+  assert.match(toolbar,/id="smOpen"[\s\S]*MIT License[\s\S]*<svg /);
+  assert.doesNotMatch(toolbar,/<img |<script/);
+});
