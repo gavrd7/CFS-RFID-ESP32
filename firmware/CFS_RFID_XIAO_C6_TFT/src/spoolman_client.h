@@ -12,7 +12,7 @@ struct Job {
   String url, payload, response;
   int status = 502;
   uint32_t started = 0;
-  bool oversized = false;
+  bool oversized = false, removeTag = false;
 };
 static Job job;
 // The web loop owns the job until task creation and again after publication.
@@ -48,6 +48,7 @@ static bool validUid(const String &uid) {
 // Construct API paths here. Never forward an arbitrary method, path or body.
 static bool prepare(String base, String op, String uid, String id, const String &latest) {
   if (!validBase(base)) return false;
+  job.removeTag = false;
   job.payload = "";
   job.url = base + "/api/v1";
   if (op == "info") job.url += "/info";
@@ -56,14 +57,19 @@ static bool prepare(String base, String op, String uid, String id, const String 
     job.url += "/" + op + "?tag=" + uid;
     if (op == "spool") job.url += "&allow_archived=true";
     job.url += "&limit=1";
-  } else if (op == "preview" || op == "link") {
+  } else if (op == "getFilament" || op == "preview" || op == "link" || op == "unlink") {
     if (!id.length() || id.length() > 10 || id[0] == '0') return false;
     for (unsigned i = 0; i < id.length(); ++i)
       if (!isdigit((unsigned char)id[i])) return false;
-    job.url += "/spool/" + id;
-    if (op == "link") {
+    job.url += String(op == "getFilament" ? "/filament/" : "/spool/") + id;
+    if (op == "link" || op == "unlink") {
       if (!validUid(uid) || !uid.equalsIgnoreCase(latest)) return false;
       job.url += "/tag";
+      if (op == "unlink") {
+        job.url += "/" + uid;
+        job.removeTag = true;
+        return true;
+      }
       job.payload = "{\"uid\":\"" + uid + "\"}";
     }
   } else return false;
@@ -104,6 +110,7 @@ static void perform() {
   auto client = esp_http_client_init(&cfg);
   if (!client) return fail("Cannot initialise reader HTTP client");
   esp_http_client_set_header(client, "Accept", "application/json");
+  if (job.removeTag) esp_http_client_set_method(client, HTTP_METHOD_DELETE);
   if (job.payload.length()) {
     esp_http_client_set_method(client, HTTP_METHOD_POST);
     esp_http_client_set_header(client, "Content-Type", "application/json");
@@ -226,6 +233,101 @@ static void service(const String &scan, const String &uid, bool passive) {
   launch();
 }
 
+// Search values are encoded as data, never forwarded as query fragments.
+static String encode(const String &value) {
+  String out;
+  const char *hex = "0123456789ABCDEF";
+  for (unsigned i = 0; i < value.length(); ++i) {
+    uint8_t c = value[i];
+    if (isalnum(c)) out += char(c);
+    else { out += '%'; out += hex[c >> 4]; out += hex[c & 15]; }
+  }
+  return out;
+}
+
+static bool catalogue(WebServer &web) {
+  String base = web.arg("base"), op = web.arg("op");
+  if (!validBase(base)) return false;
+  job.url = base + "/api/v1/";
+  job.payload = "";
+  job.removeTag = false;
+  if (op == "findSpool" || op == "findFilament" || op == "findVendor") {
+    String query = web.arg("q");
+    int page = web.arg("page").toInt();
+    if (query.length() > 128 || page < 0 || page > 9999) return false;
+    if (op == "findSpool") job.url += "spool?allow_archived=false&filament.name=";
+    else if (op == "findVendor") job.url += "vendor?name=";
+    else job.url += "filament?name=";
+    job.url += encode(query) + "&limit=4&offset=" + String(page * 4);
+    return true;
+  }
+  bool spool = op == "newSpool";
+  if (!spool && op != "newFilament") return false;
+  String data = web.arg("data");
+  if (data.length() > 1024) return false;
+  cJSON *obj = cJSON_Parse(data.c_str());
+  if (!cJSON_IsObject(obj)) { cJSON_Delete(obj); return false; }
+  const char *keys = spool ? "|filament_id|initial_weight|remaining_weight|" :
+      "|vendor_id|material|name|diameter|density|color_hex|";
+  bool valid = true;
+  for (cJSON *p = obj->child; p; p = p->next) {
+    String key = p->string;
+    if (key.indexOf('|') >= 0 || !strstr(keys, ("|" + key + "|").c_str())) valid = false;
+  }
+  auto positive = [obj](const char *key) {
+    cJSON *p = cJSON_GetObjectItemCaseSensitive(obj,key);
+    return cJSON_IsNumber(p) && p->valuedouble > 0;
+  };
+  valid = valid && (spool ? positive("filament_id") && positive("initial_weight") :
+      positive("vendor_id") && positive("diameter") && positive("density"));
+  char *clean = valid ? cJSON_PrintUnformatted(obj) : nullptr;
+  cJSON_Delete(obj);
+  if (!clean) return false;
+  job.url += spool ? "spool" : "filament";
+  job.payload = clean;
+  cJSON_free(clean);
+  return job.payload.length() > 0;
+}
+
+// Isolated from matdb.json and the printer merge. Replace the complete
+// snapshot only after checking the previous revision and staged bytes.
+static void profileRoutes(WebServer &web) {
+  web.on("/spoolman/profiles", HTTP_GET, [&web]() {
+    web.sendHeader("Cache-Control","no-store");
+    if (!LittleFS.exists("/spoolman.json")) return web.send(200,"application/json","{\"rev\":\"0\",\"rows\":[]}");
+    File f = LittleFS.open("/spoolman.json","r");
+    if (!f) return web.send(500,"text/plain","Cannot read profiles");
+    web.streamFile(f,"application/json");
+    f.close();
+  });
+  web.on("/spoolman/profiles", HTTP_POST, [&web]() {
+    if (web.header("X-Spoolman") != "1") return web.send(403,"text/plain","Reader UI required");
+    String data = web.arg("rows");
+    if (data.length() > 8192 || !data.startsWith("[") || !data.endsWith("]"))
+      return web.send(413,"text/plain","Profile storage limit reached");
+    String rev = "0";
+    if (LittleFS.exists("/spoolman.json")) {
+      File f = LittleFS.open("/spoolman.json","r");
+      if (!f || f.readStringUntil(':') != "{\"rev\"") return web.send(500,"text/plain","Cannot read revision");
+      f.read();
+      rev = f.readStringUntil('"');
+      f.close();
+    }
+    if (web.arg("rev") != rev) return web.send(409,"text/plain","Profiles changed. Reload before saving.");
+    String next = String(esp_random(),HEX) + String(esp_random(),HEX);
+    String content = "{\"rev\":\"" + next + "\",\"rows\":" + data + "}";
+    File f = LittleFS.open("/spoolman.tmp","w");
+    bool ok = f && f.print(content) == content.length();
+    f.close();
+    f = LittleFS.open("/spoolman.tmp","r");
+    ok = ok && f && f.readString() == content;
+    f.close();
+    if (!ok || !LittleFS.rename("/spoolman.tmp","/spoolman.json"))
+      return web.send(507,"text/plain","Could not save profiles");
+    web.send(200,"text/plain",next);
+  });
+}
+
 static void install(WebServer &web, String &latest, String &scanId) {
   Preferences prefs;
   if (prefs.begin("spoolman", true)) {
@@ -259,14 +361,15 @@ static void install(WebServer &web, String &latest, String &scanId) {
     dirty = true;
     web.send(200,"text/plain","Saved");
   });
+  profileRoutes(web);
   const char *headers[] = {"X-Spoolman"};
   web.collectHeaders(headers, 1);
   web.on("/spoolman/request", HTTP_POST, [&web, &latest, &scanId]() {
     if (web.header("X-Spoolman") != "1") return web.send(403, "text/plain", "Reader UI required");
     if (busy.load()) return web.send(429, "text/plain", "Reader busy");
-    if (web.arg("op") == "link" && web.arg("scan") != scanId)
+    if ((web.arg("op") == "link" || web.arg("op") == "unlink") && web.arg("scan") != scanId)
       return web.send(412, "text/plain", "Scan changed. Review the latest tag.");
-    if (!prepare(web.arg("base"), web.arg("op"), web.arg("uid"), web.arg("id"), latest))
+    if (!prepare(web.arg("base"), web.arg("op"), web.arg("uid"), web.arg("id"), latest) && !catalogue(web))
       return web.send(400, "text/plain", "Check server address and latest scan");
     ticket = String(esp_random(), HEX) + String(esp_random(), HEX);
     consume(scanId);

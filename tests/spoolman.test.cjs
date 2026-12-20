@@ -141,3 +141,45 @@ test('spool details show zero, skip unknown weights and clear old colours', () =
   assert.equal(get('Value6').textContent,'');
   assert.equal(get('Chip').hidden,true);
 });
+
+test('likely matches preserve the original variant and distinguish other brands', () => {
+  const c=setup();
+  const p={brand:'ELEGOO',material:'PLA-CF',name:'Carbon',diameter:1.75};
+  assert.ok(c.similar(p,{brand:'Elegoo UK',material:'PLA',name:'Black',diameter:1.75}));
+  assert.equal(p.material,'PLA-CF');
+  assert.equal(c.similar(p,{...p,brand:'Another'}),false);
+});
+test('unlink verifies the UID is gone after a single confirmed request', async () => {
+  const c=setup(), calls=[];
+  c.details('0000ABCD',row);
+  vm.runInContext("api='/api/v1'; current='0000ABCD'; lastScan='ab'",c);
+  c.confirm=()=>true;
+  c.request=async (path,data,op)=>{calls.push(op); return [];};
+  await c.document.getElementById('smUnlink').onclick();
+  assert.deepEqual(calls,['unlink',undefined,undefined]);
+  assert.equal(c.document.getElementById('smlink').hidden,false);
+});
+test('creating a spool uses live filament identity and preserves zero grams', async () => {
+  const c=setup(), writes=[];
+  vm.runInContext("api='/api/v1';draftId=3;el('Initial').value='1000';el('Remaining').value='0'",c);
+  c.confirm=()=>true;
+  c.request=async (path,data,op)=>{
+    if(op==='getFilament') return row.filament;
+    writes.push(JSON.stringify(data));
+    return row;
+  };
+  await c.document.getElementById('smCreate').onclick();
+  assert.deepEqual(writes,[JSON.stringify({filament_id:3,initial_weight:1000,remaining_weight:0})]);
+});
+test('save standalone mode requires an active connection and keeps the proxy prefix', async () => {
+  const c=setup(), saves=[];
+  const get=id=>c.document.getElementById('sm'+id);
+  get('url').value='https://lan/prefix/';
+  get('Auto').checked=true;
+  c.fetch=async (path,opts)=>{saves.push(opts.body.get('base'));return {ok:true};};
+  await get('Save').onclick();
+  assert.equal(saves.length,0);
+  vm.runInContext("api='https://lan/prefix/api/v1'",c);
+  await get('Save').onclick();
+  assert.deepEqual(saves,['https://lan/prefix']);
+});
