@@ -6,7 +6,7 @@ R"SM(
       <strong id="smTitle">Spoolman</strong>
       <button type="button" class="btn" id="smClose">Back</button>
     </header>
-    <p class="mv-intro">The reader connects directly to Spoolman. While connected, this page looks up held tag UIDs. Back stops lookups.</p>
+    <p class="mv-intro">Tap a tag once and remove it. Details stay here until the next scan. Back stops lookups.</p>
     <table><tr><td>
       <label for="smurl">Server URL</label>
       <input type="text" inputmode="url" id="smurl" placeholder="http://spoolman.local:7912" style="display:block;width:100%;margin:10px 0">
@@ -36,7 +36,7 @@ function disconnect() {
   session++;
   generation++;
   clearTimeout(timer);
-  api = current = '';
+  api = current = lastScan = '';
   el('link').hidden = true;
   el('target').value = '';
   el('connect').disabled = el('url').disabled = false;
@@ -59,7 +59,7 @@ async function request(url, body) {
   const path = new URL(route, 'http://reader');
   const [, resource, id] = path.pathname.split('/');
   const op = body ? 'link' : id ? 'preview' : resource;
-  const params = new URLSearchParams({base, op, id:id || '', uid:body?.uid || path.searchParams.get('tag') || ''});
+  const params = new URLSearchParams({base, op, scan:lastScan, id:id || '', uid:body?.uid || path.searchParams.get('tag') || ''});
   const pause = () => new Promise(resolve => setTimeout(resolve, 300));
   const active = () => {
     if (epoch !== session || scan !== generation) throw Error('Request cancelled');
@@ -104,15 +104,16 @@ function describe(row) {
           row.location].filter(Boolean).join('\n');
 }
 
-async function held() {
-  const response = await fetch('/spoolman/held', {cache:'no-store',signal:AbortSignal.timeout(2500)});
-  const uid = await response.text();
-  if (!response.ok || !/^(?:[\da-f]{8}|[\da-f]{14}|[\da-f]{20})?$/i.test(uid))
+async function latestScan() {
+  const response = await fetch('/spoolman/scan', {cache:'no-store',signal:AbortSignal.timeout(2500)});
+  const value = await response.text();
+  if (!response.ok || !/^(?:0:|[\da-f]{2,16}:(?:[\da-f]{8}|[\da-f]{14}|[\da-f]{20}))$/i.test(value))
     throw Error('Reader unavailable');
-  return uid.toUpperCase();
+  const [id, uid] = value.split(':');
+  return {id, uid:uid.toUpperCase()};
 }
 
-let api, current = '', generation = 0, reviewing = false;
+let api, current = '', lastScan = '', generation = 0, reviewing = false;
 async function read(uid, token) {
   try {
     const row = await lookup(api, uid);
@@ -120,30 +121,30 @@ async function read(uid, token) {
     show(uid + '\n' + (row ? describe(row) : 'Unlinked tag'));
     el('link').hidden = !!row;
   } catch (error) {
-    if (token === generation) show('Spoolman unavailable · ' + error.message + '\nRemove and retry.');
+    if (token === generation) show('Spoolman unavailable · ' + error.message + '\nTap again to retry.');
   }
 }
 
 async function poll(epoch) {
   if (!api) return;
   try {
-    const uid = await held();
+    const {id, uid} = await latestScan();
     if (epoch !== session) return;
-    if (uid !== current) {
+    if (id !== lastScan) {
+      lastScan = id;
       current = uid;
       generation++;
       el('link').hidden = true;
+      el('target').value = '';
       if (uid) {
         show('Looking up ' + uid);
         read(uid, generation);
-      } else show('Hold a tag against the reader.');
+      } else show('Connected · Tap a tag once.');
     }
   } catch {
+    // A transient poll failure must not erase a completed lookup.
     if (epoch !== session) return;
-    generation++;
-    current = '';
-    el('link').hidden = true;
-    show('Reader unavailable');
+    if (!current) show('Reader unavailable · Reconnecting…');
   }
   if (api) timer = setTimeout(() => poll(epoch), 650);
 }
@@ -155,13 +156,17 @@ el('connect').onclick = async () => {
   try {
     const base = server(el('url').value);
     show('Connecting from reader…');
+    // Ignore presentations from before this connection, including a previous visit.
+    const baseline = await latestScan();
+    if (epoch !== session) return;
+    lastScan = baseline.id;
     const {version} = await request(base + '/info');
     if (epoch !== session) return;
     const match = /^v?(\d+)\.(\d+)\./.exec(version);
     if (!match || (+match[1] === 0 && +match[2] < 27)) throw Error('Requires Spoolman 0.27.0+');
     api = base;
     el('connect').textContent = 'Disconnect';
-    show('Connected · Hold a tag against the reader.');
+    show('Connected · Tap a tag once.');
     poll(epoch);
   } catch (error) {
     if (epoch !== session) return;
@@ -183,7 +188,8 @@ el('review').onclick = async () => {
     if (token !== generation) return;
     if (row.id !== id || row.archived) throw Error('Choose an active spool.');
     if (!confirm(describe(row) + '\nLink UID ' + uid + ' in Spoolman?')) return;
-    if (await held() !== uid || token !== generation) return;
+    const latest = await latestScan();
+    if (token !== generation || latest.id !== lastScan || latest.uid !== uid) return;
     submitted = true;
     el('link').hidden = true;
     await request(api + '/spool/' + id + '/tag', {uid});

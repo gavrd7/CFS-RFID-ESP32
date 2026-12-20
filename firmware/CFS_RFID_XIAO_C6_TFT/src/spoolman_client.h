@@ -44,7 +44,7 @@ static bool validUid(const String &uid) {
 }
 
 // Construct API paths here. Never forward an arbitrary method, path or body.
-static bool prepare(String base, String op, String uid, String id, String held) {
+static bool prepare(String base, String op, String uid, String id, const String &latest) {
   if (!validBase(base)) return false;
   job.payload = "";
   job.url = base + "/api/v1";
@@ -60,7 +60,7 @@ static bool prepare(String base, String op, String uid, String id, String held) 
       if (!isdigit((unsigned char)id[i])) return false;
     job.url += "/spool/" + id;
     if (op == "link") {
-      if (!validUid(uid) || !uid.equalsIgnoreCase(held)) return false;
+      if (!validUid(uid) || !uid.equalsIgnoreCase(latest)) return false;
       job.url += "/tag";
       job.payload = "{\"uid\":\"" + uid + "\"}";
     }
@@ -126,14 +126,16 @@ static void worker(void *) {
   vTaskDelete(nullptr);
 }
 
-static void install(WebServer &web, String &held) {
+static void install(WebServer &web, String &latest, String &scanId) {
   const char *headers[] = {"X-Spoolman"};
   web.collectHeaders(headers, 1);
-  web.on("/spoolman/request", HTTP_POST, [&web, &held]() {
+  web.on("/spoolman/request", HTTP_POST, [&web, &latest, &scanId]() {
     if (web.header("X-Spoolman") != "1") return web.send(403, "text/plain", "Reader UI required");
     if (busy.load()) return web.send(429, "text/plain", "Reader busy");
-    if (!prepare(web.arg("base"), web.arg("op"), web.arg("uid"), web.arg("id"), held))
-      return web.send(400, "text/plain", "Check server address and held tag");
+    if (web.arg("op") == "link" && web.arg("scan") != scanId)
+      return web.send(412, "text/plain", "Scan changed. Review the latest tag.");
+    if (!prepare(web.arg("base"), web.arg("op"), web.arg("uid"), web.arg("id"), latest))
+      return web.send(400, "text/plain", "Check server address and latest scan");
     ticket = String(esp_random(), HEX) + String(esp_random(), HEX);
     job.response = "";
     job.oversized = false;

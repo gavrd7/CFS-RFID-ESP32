@@ -115,7 +115,10 @@ static RfidResetResult tryRfidReset(bool manual, bool protocol = false);
 static RfidAction rfidAction = RfidAction::Passive;
 static bool writeSelectionApplied = false;
 static bool tagHeld = false;
-static String heldUid;
+// A presentation survives removal. Only capture while the Spoolman UI is polling.
+static String scanUid, smScanId = "0";
+static uint32_t scanPollAt = 0;
+static bool scanListening = false;
 static unsigned long nextPresenceCheck = 0;
 static uint8_t absentChecks = 0;
 static unsigned long previewUntil = 0;
@@ -1263,7 +1266,8 @@ static bool resetRfidHardware()
   delay(5);
   mfrc522.PCD_Init();
   tagHeld = false;
-  heldUid = "";
+  scanUid = "";
+  smScanId = "0";
   absentChecks = 0;
   nextPresenceCheck = 0;
   tagCooldownUntil = 0;
@@ -1427,14 +1431,16 @@ void setup()
   }
 
   webServer.on("/config", HTTP_GET, handleConfig);
-  Spoolman::install(webServer, heldUid);
+  Spoolman::install(webServer, scanUid, smScanId);
   webServer.on("/spoolman", HTTP_GET, []() {
     webServer.sendHeader("Location", "/#spoolman");
     webServer.send(302, "text/plain", "");
   });
-  webServer.on("/spoolman/held", HTTP_GET, []() {
+  webServer.on("/spoolman/scan", HTTP_GET, []() {
     webServer.sendHeader("Cache-Control", "no-store");
-    webServer.send(200, "text/plain", heldUid);
+    scanListening = true;
+    scanPollAt = millis();
+    webServer.send(200, "text/plain", smScanId + ":" + scanUid);
   });
   webServer.on("/index.html", HTTP_GET, handleIndex);
   webServer.on("/", HTTP_GET, handleIndex);
@@ -1573,6 +1579,11 @@ static void failRfidPresentation(bool protocolError = true, bool cleanTag = true
 
 void loop()
 {
+  if (scanListening && millis() - scanPollAt > 30000) {
+    scanListening = false;
+    scanUid = "";
+    smScanId = "0";
+  }
   serviceAutomaticAP();
   #ifdef DEBUG_CLI
   static uint32_t lastTempSample = 0;
@@ -1656,7 +1667,7 @@ void loop()
       absentChecks=0;
       mfrc522.PICC_HaltA();
     } else if (++absentChecks>=4) {
-      tagHeld=false;heldUid="";absentChecks=0;
+      tagHeld=false;absentChecks=0;
       mfrc522.PCD_StopCrypto1();
       Serial.println("Tag removed - ready for a new presentation");
     }
@@ -1676,7 +1687,11 @@ void loop()
     tapUid += String(mfrc522.uid.uidByte[i], HEX);
   }
   Serial.printf("Tag present: UID=%s action=%d\n", tapUid.c_str(), (int)rfidAction);
-  tagHeld=true;heldUid=tapUid;absentChecks=0;nextPresenceCheck=millis()+300;
+  if (scanListening) {
+    scanUid = tapUid;
+    smScanId = String(esp_random(), HEX) + String(esp_random(), HEX);
+  }
+  tagHeld=true;absentChecks=0;nextPresenceCheck=millis()+300;
   displayUid=tapUid;
 
   encrypted = false;

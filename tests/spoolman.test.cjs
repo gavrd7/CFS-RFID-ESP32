@@ -38,7 +38,7 @@ test('ignore late lookup', async () => {
 });
 test('cancel, swapped tag, confirmed link and readback', async () => {
   const c = setup(), writes = [];
-  vm.runInContext("api='/api/v1';current='0000ABCD';el('target').value='7'",c);
+  vm.runInContext("api='/api/v1';current='0000ABCD';lastScan='ab';el('target').value='7'",c);
   const link = c.document.getElementById('smreview').onclick;
   c.request = async (path,body) => {
     if(body) writes.push([path,body.uid]);
@@ -47,10 +47,10 @@ test('cancel, swapped tag, confirmed link and readback', async () => {
   c.confirm = () => false;
   await link();
   c.confirm = () => true;
-  c.held = async () => '00000001';
+  c.latestScan = async () => ({uid:'0000ABCD', id:'cd'});
   await link();
   assert.equal(writes.length,0);
-  c.held = async () => '0000ABCD';
+  c.latestScan = async () => ({uid:'0000ABCD', id:'ab'});
   await link();
   assert.deepEqual(writes,[['/api/v1/spool/7/tag','0000ABCD']]);
   assert.match(c.document.getElementById('smstatus').textContent,/Link verified/);
@@ -96,4 +96,36 @@ test('never retry link submission when busy', async () => {
   c.fetch = async () => { calls++; return {status:429,text:async()=> 'Reader busy'}; };
   await assert.rejects(c.request('https://lan/api/v1/spool/7/tag',{uid:'0000ABCD'}),/busy/);
   assert.equal(calls,1);
+});
+
+test('one short tap persists, repeated polls do not duplicate, same UID can be tapped again', async () => {
+  const c = setup();
+  c.setTimeout = () => 1;
+  let event = 'ab:0000abcd';
+  c.fetch = async () => ({ok:true,text:async()=>event});
+  vm.runInContext("api='/api/v1'",c);
+  const seen = [];
+  c.lookup = async (_,uid) => { seen.push(uid); return row; };
+  await c.poll(0);
+  await c.poll(0);
+  assert.deepEqual(seen,['0000ABCD']);
+  assert.match(c.document.getElementById('smstatus').textContent,/Spool #7/);
+  event = 'cd:0000abcd';
+  await c.poll(0);
+  event = 'ef:00000001';
+  await c.poll(0);
+  assert.deepEqual(seen,['0000ABCD','0000ABCD','00000001']);
+  assert.match(c.document.getElementById('smstatus').textContent,/00000001/);
+});
+
+test('opening Spoolman skips the previous scan', async () => {
+  const c = setup();
+  c.setTimeout = () => 1;
+  c.latestScan = async () => ({id:'aa',uid:'0000ABCD'});
+  c.request = async () => ({version:'0.27.1'});
+  c.document.getElementById('smurl').value = 'https://lan';
+  await c.document.getElementById('smconnect').onclick();
+  await c.poll(1);
+  assert.equal(vm.runInContext('current',c),'');
+  assert.match(c.document.getElementById('smstatus').textContent,/Tap a tag/);
 });
