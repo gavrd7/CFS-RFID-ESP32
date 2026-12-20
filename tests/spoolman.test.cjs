@@ -3,10 +3,10 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const vm = require('node:vm');
 const page = require('node:fs').readFileSync('firmware/CFS_RFID_XIAO_C6_TFT/src/WWW/spoolman.h','utf8');
-const script = page.split('<script>')[1].split('</script>')[0];
+const script = page.split('<script type="module">')[1].split('</script>')[0];
 function setup() {
   const nodes = {};
-  const ctx = vm.createContext({URL, AbortSignal, document:{
+  const ctx = vm.createContext({URL, AbortSignal, clearTimeout, location:{hash:""}, document:{
     getElementById: id => nodes[id] ||= {}
   }});
   vm.runInContext(script,ctx);
@@ -34,12 +34,12 @@ test('ignore late lookup', async () => {
   c.lookup = async () => row;
   await c.read('00000001',0);
   await c.read('00000002',-1);
-  assert.match(c.document.getElementById('status').textContent,/00000001/);
+  assert.match(c.document.getElementById('smstatus').textContent,/00000001/);
 });
 test('cancel, swapped tag, confirmed link and readback', async () => {
   const c = setup(), writes = [];
   vm.runInContext("api='/api/v1';current='0000ABCD';el('target').value='7'",c);
-  const link = c.document.getElementById('review').onclick;
+  const link = c.document.getElementById('smreview').onclick;
   c.request = async (path,body) => {
     if(body) writes.push([path,body.uid]);
     return path.includes('?') ? [row] : row;
@@ -53,5 +53,18 @@ test('cancel, swapped tag, confirmed link and readback', async () => {
   c.held = async () => '0000ABCD';
   await link();
   assert.deepEqual(writes,[['/api/v1/spool/7/tag','0000ABCD']]);
-  assert.match(c.document.getElementById('status').textContent,/Link verified/);
+  assert.match(c.document.getElementById('smstatus').textContent,/Link verified/);
+});
+
+test('closing during connection ignores the late server response', async () => {
+  const c = setup();
+  c.request = async () => ({version:'0.27.1'});
+  const get = id => c.document.getElementById('sm' + id);
+  get('url').value = 'http://lan';
+  const pending = get('connect').onclick();
+  get('Dialog').onclose();
+  await pending;
+  assert.equal(get('status').textContent,'Disabled');
+  assert.equal(get('connect').disabled,false);
+  assert.equal(vm.runInContext('api',c),'');
 });

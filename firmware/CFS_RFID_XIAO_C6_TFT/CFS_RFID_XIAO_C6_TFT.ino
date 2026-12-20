@@ -19,7 +19,6 @@
 #include "libssh_esp32.h"
 #include <libssh/libssh.h>
 #include "src/includes.h"
-#include "src/WWW/spoolman.h"
 #include "display_material_names.h"
 #include "cfs_display_logo.h"
 #include "cfs_action_icons.h"
@@ -1428,7 +1427,8 @@ void setup()
 
   webServer.on("/config", HTTP_GET, handleConfig);
   webServer.on("/spoolman", HTTP_GET, []() {
-    webServer.send_P(200, "text/html; charset=utf-8", spoolmanPage);
+    webServer.sendHeader("Location", "/#spoolman");
+    webServer.send(302, "text/plain", "");
   });
   webServer.on("/spoolman/held", HTTP_GET, []() {
     webServer.sendHeader("Cache-Control", "no-store");

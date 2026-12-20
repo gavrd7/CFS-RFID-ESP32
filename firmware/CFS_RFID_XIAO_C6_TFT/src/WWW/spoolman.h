@@ -1,26 +1,48 @@
-#pragma once
-static const char spoolmanPage[] PROGMEM = R"SM(<!doctype html>
-<html lang="en"><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Spoolman | CFS RFID</title>
-<style>
-body{font:16px/1.5 system-ui;max-width:38rem;margin:3rem auto;padding:0 1rem;color:#162941}
-input,button{font:inherit;padding:.55rem;border:1px solid #879bb0;border-radius:.4rem}
-button{background:#0047ab;color:white;cursor:pointer}
-output{display:block;white-space:pre-line;background:#eff5fc;padding:1rem;margin:1rem 0}
-input{max-width:90%}
-</style>
-<a href="/">← CFS RFID</a><h1>Spoolman</h1>
-<p>Use a trusted LAN server with browser access enabled. While connected, this tab sends held tag UIDs to that server for lookup. Close this tab to stop.</p>
-<label>Server URL<br><input id="url" type="url" placeholder="http://spoolman.local:7912" size="32"></label>
-<button id="connect">Test and enable</button>
-<output id="status">Disabled</output>
-<section id="link" hidden>
-<label>Existing spool ID <input id="target" type="number" min="1"></label>
-<button id="review">Review link</button>
-</section>
-<script>
-const el = id => document.getElementById(id);
+// HTML fragment included in indexData alongside the other full-screen dialogs.
+R"SM(
+<dialog id="smDialog" aria-labelledby="smTitle">
+  <div class="main">
+    <header class="mv-head">
+      <strong id="smTitle">Spoolman</strong>
+      <button type="button" class="btn" id="smClose">Back</button>
+    </header>
+    <p class="mv-intro">Use a trusted LAN server. While connected, this page looks up held tag UIDs. Going back disconnects the reader.</p>
+    <table><tr><td>
+      <label for="smurl">Server URL</label>
+      <input type="text" inputmode="url" id="smurl" placeholder="http://spoolman.local:7912" style="display:block;width:100%;margin:10px 0">
+      <div class="mv-action-row"><button type="button" class="btn" id="smconnect">Test and enable</button></div>
+    </td></tr><tr><td>
+      <output id="smstatus" style="display:block;white-space:pre-line;line-height:1.6;text-align:center">Disabled</output>
+      <section id="smlink" hidden>
+        <div class="mv-action-row">
+          <label for="smtarget">Existing spool ID</label>
+          <input id="smtarget" type="number" min="1" style="width:8rem">
+          <button type="button" class="btn" id="smreview">Review link</button>
+        </div>
+      </section>
+    </td></tr></table>
+  </div>
+</dialog>
+<script type="module">
+const el = id => document.getElementById('sm' + id);
+const panel = el('Dialog');
+el('Open').onclick = () => panel.showModal();
+el('Close').onclick = () => panel.close();
+panel.onclose = disconnect;
+if (location.hash === '#spoolman') panel.showModal();
+
+let session = 0, timer;
+function disconnect() {
+  session++;
+  generation++;
+  clearTimeout(timer);
+  api = current = '';
+  el('link').hidden = true;
+  el('target').value = '';
+  el('connect').disabled = el('url').disabled = false;
+  el('connect').textContent = 'Test and enable';
+  show('Disabled');
+}
 const show = message => el('status').textContent = message;
 
 function server(value) {
@@ -79,10 +101,11 @@ async function read(uid, token) {
   }
 }
 
-async function poll() {
+async function poll(epoch) {
   if (!api) return;
   try {
     const uid = await held();
+    if (epoch !== session) return;
     if (uid !== current) {
       current = uid;
       generation++;
@@ -93,27 +116,31 @@ async function poll() {
       } else show('Hold a tag against the reader.');
     }
   } catch {
+    if (epoch !== session) return;
     generation++;
     current = '';
     el('link').hidden = true;
     show('Reader unavailable');
   }
-  if (api) setTimeout(poll, 650);
+  if (api) timer = setTimeout(() => poll(epoch), 650);
 }
 
 el('connect').onclick = async () => {
-  if (api) return location.reload();
+  if (api) return disconnect();
+  const epoch = ++session;
   el('connect').disabled = el('url').disabled = true;
   try {
     const base = server(el('url').value);
     const {version} = await request(base + '/info');
+    if (epoch !== session) return;
     const match = /^v?(\d+)\.(\d+)\./.exec(version);
     if (!match || (+match[1] === 0 && +match[2] < 27)) throw Error('Requires Spoolman 0.27.0+');
     api = base;
     el('connect').textContent = 'Disconnect';
     show('Connected · Hold a tag against the reader.');
-    poll();
+    poll(epoch);
   } catch (error) {
+    if (epoch !== session) return;
     el('url').disabled = false;
     show('Connection failed · ' + error.message + '\nCheck the server URL and browser access (CORS).');
   }
@@ -136,6 +163,7 @@ el('review').onclick = async () => {
     submitted = true;
     el('link').hidden = true;
     await request(api + '/spool/' + id + '/tag', {uid});
+    if (token !== generation) return;
     const result = await lookup(api, uid);
     if (result?.id !== id) throw Error('Link could not be verified.');
     if (token === generation) show('Link verified · ' + uid + '\n' + describe(result));
@@ -145,4 +173,5 @@ el('review').onclick = async () => {
     reviewing = el('review').disabled = false;
   }
 };
-</script></html>)SM";
+</script>
+)SM"

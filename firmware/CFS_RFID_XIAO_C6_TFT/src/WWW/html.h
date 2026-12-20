@@ -1180,7 +1180,6 @@ static const char indexData[] PROGMEM = R"==(<!DOCTYPE html>
           </span>
           <div><strong>CFS RFID</strong><span class="mv-sub">Filament manager - %BOARD_NAME% - FW: %FW_VERSION%</span></div>
         </div>
-        <a class="btn" href="/spoolman" target="_blank" rel="noopener">Spoolman</a>
       </header>
       <p class="mv-intro">Select and apply filament settings, or read an existing CFS tag. Manage templates and printer synchronisation under Settings &gt; Material Database.</p>
       <section id="rfidFaultNotice" hidden style="max-width:860px;margin:0 auto 16px;padding:12px;border:1px solid #b45309;border-radius:8px;text-align:left;">
@@ -1288,9 +1287,13 @@ static const char indexData[] PROGMEM = R"==(<!DOCTYPE html>
         <input type="button" class="btn" value="Read Tag" onClick="armReadTag()">
         <input type="button" class="btn" value="Write Tag" onClick="armWriteTag()">
         <input type="button" class="btn" value="Cancel" onClick="cancelTagAction()">
+        <button type="button" class="btn" id="smOpen" aria-haspopup="dialog">Spoolman</button>
       </div>
     </div>
   </center>
+)=="
+#include "spoolman.h"
+R"==(
   <dialog id="cDialog">
     <center>
       <div class="main">
