@@ -56,6 +56,7 @@ MFRC522 mfrc522(RFID_SS_PIN, RFID_RST_PIN);
 Adafruit_ST7789 tft(TFT_CS_PIN, TFT_DC_PIN, TFT_RST_PIN);
 MFRC522::MIFARE_Key key;
 MFRC522::MIFARE_Key ekey;
+#include "src/spoolman_client.h"
 WebServer webServer(80);
 AES aes;
 File upFile;
@@ -1426,6 +1427,7 @@ void setup()
   }
 
   webServer.on("/config", HTTP_GET, handleConfig);
+  Spoolman::install(webServer, heldUid);
   webServer.on("/spoolman", HTTP_GET, []() {
     webServer.sendHeader("Location", "/#spoolman");
     webServer.send(302, "text/plain", "");

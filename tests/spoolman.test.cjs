@@ -6,7 +6,7 @@ const page = require('node:fs').readFileSync('firmware/CFS_RFID_XIAO_C6_TFT/src/
 const script = page.split('<script type="module">')[1].split('</script>')[0];
 function setup() {
   const nodes = {};
-  const ctx = vm.createContext({URL, AbortSignal, clearTimeout, location:{hash:""}, document:{
+  const ctx = vm.createContext({URL, URLSearchParams, AbortSignal, setTimeout:fn=>fn(), clearTimeout, location:{hash:""}, document:{
     getElementById: id => nodes[id] ||= {}
   }});
   vm.runInContext(script,ctx);
@@ -67,4 +67,33 @@ test('closing during connection ignores the late server response', async () => {
   assert.equal(get('status').textContent,'Disabled');
   assert.equal(get('connect').disabled,false);
   assert.equal(vm.runInContext('api',c),'');
+});
+
+test('HTTPS proxy prefix, UID and link use reader endpoints only', async () => {
+  const c = setup(), ops = [];
+  c.fetch = async (url,options) => {
+    if (url === '/spoolman/request') {
+      assert.equal(options.headers['X-Spoolman'],'1');
+      assert.equal(options.body.get('base'),'https://lan/proxy');
+      ops.push([options.body.get('op'),options.body.get('id'),options.body.get('uid')]);
+      return {status:202,text:async()=> 'abc'};
+    }
+    assert.equal(url,'/spoolman/result?ticket=abc');
+    return {status:200,ok:true,json:async()=>[]};
+  };
+  const base = c.server('https://lan/proxy/');
+  await c.request(base+'/info');
+  await c.lookup(base,'0000ABCD');
+  await c.request(base+'/spool/7');
+  await c.request(base+'/spool/7/tag',{uid:'0000ABCD'});
+  assert.deepEqual(ops,[['info','',''],['spool','','0000ABCD'],['filament','','0000ABCD'],
+    ['preview','7',''],['link','7','0000ABCD']]);
+});
+
+test('never retry link submission when busy', async () => {
+  const c = setup();
+  let calls = 0;
+  c.fetch = async () => { calls++; return {status:429,text:async()=> 'Reader busy'}; };
+  await assert.rejects(c.request('https://lan/api/v1/spool/7/tag',{uid:'0000ABCD'}),/busy/);
+  assert.equal(calls,1);
 });

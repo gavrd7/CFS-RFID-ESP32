@@ -6,7 +6,7 @@ R"SM(
       <strong id="smTitle">Spoolman</strong>
       <button type="button" class="btn" id="smClose">Back</button>
     </header>
-    <p class="mv-intro">Use a trusted LAN server. While connected, this page looks up held tag UIDs. Going back disconnects the reader.</p>
+    <p class="mv-intro">The reader connects directly to Spoolman. While connected, this page looks up held tag UIDs. Back stops lookups.</p>
     <table><tr><td>
       <label for="smurl">Server URL</label>
       <input type="text" inputmode="url" id="smurl" placeholder="http://spoolman.local:7912" style="display:block;width:100%;margin:10px 0">
@@ -52,15 +52,38 @@ function server(value) {
   return url.href.replace(/\/+$/, '') + '/api/v1';
 }
 
+// Only the ESP32 contacts Spoolman. Each submission runs once on the reader.
 async function request(url, body) {
-  const options = {credentials:'omit', redirect:'error', cache:'no-store',
-                   signal:AbortSignal.timeout(5000)};
-  if (body) Object.assign(options, {method:'POST', headers:{'Content-Type':'application/json'},
-                                    body:JSON.stringify(body)});
-  const response = await fetch(url, options);
-  if (response.status === 409) throw Error('Tag already linked. Check Spoolman.');
-  if (!response.ok) throw Error('HTTP ' + response.status);
-  return response.json();
+  const epoch = session, scan = generation;
+  const [base, route] = url.split(/\/api\/v1(?=\/(?:info|spool|filament)\b)/);
+  const path = new URL(route, 'http://reader');
+  const [, resource, id] = path.pathname.split('/');
+  const op = body ? 'link' : id ? 'preview' : resource;
+  const params = new URLSearchParams({base, op, id:id || '', uid:body?.uid || path.searchParams.get('tag') || ''});
+  const pause = () => new Promise(resolve => setTimeout(resolve, 300));
+  const active = () => {
+    if (epoch !== session || scan !== generation) throw Error('Request cancelled');
+  };
+  for (let i = 0; i < 80; i++) {
+    active();
+    const start = await fetch('/spoolman/request', {method:'POST', headers:{'X-Spoolman':'1'},
+      body:params, signal:AbortSignal.timeout(4000)});
+    if (start.status === 429 && !body) { await pause(); continue; }
+    if (start.status !== 202) throw Error(await start.text() || 'Reader request failed');
+    const ticket = await start.text();
+    for (let j = 0; j < 80; j++) {
+      await pause();
+      active();
+      const response = await fetch('/spoolman/result?ticket=' + encodeURIComponent(ticket),
+        {cache:'no-store',signal:AbortSignal.timeout(4000)});
+      if (response.status === 202) continue;
+      if (response.status === 409) throw Error('Tag already linked. Check Spoolman.');
+      if (!response.ok) throw Error(await response.text() || 'HTTP ' + response.status);
+      return response.json();
+    }
+    break;
+  }
+  throw Error('Reader timed out. Check Spoolman before retrying.');
 }
 
 async function lookup(api, uid) {
@@ -131,6 +154,7 @@ el('connect').onclick = async () => {
   el('connect').disabled = el('url').disabled = true;
   try {
     const base = server(el('url').value);
+    show('Connecting from reader…');
     const {version} = await request(base + '/info');
     if (epoch !== session) return;
     const match = /^v?(\d+)\.(\d+)\./.exec(version);
@@ -142,7 +166,7 @@ el('connect').onclick = async () => {
   } catch (error) {
     if (epoch !== session) return;
     el('url').disabled = false;
-    show('Connection failed · ' + error.message + '\nCheck the server URL and browser access (CORS).');
+    show('Connection failed · ' + error.message);
   }
   el('connect').disabled = false;
 };
