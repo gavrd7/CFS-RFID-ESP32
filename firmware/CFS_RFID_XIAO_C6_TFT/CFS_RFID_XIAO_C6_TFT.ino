@@ -116,6 +116,7 @@ static RfidAction rfidAction = RfidAction::Passive;
 static bool writeSelectionApplied = false;
 static bool tagHeld = false;
 // A presentation survives removal. Only capture while the Spoolman UI is polling.
+static String heldUid;
 static String scanUid, smScanId = "0";
 static uint32_t scanPollAt = 0;
 static bool scanListening = false;
@@ -1266,6 +1267,7 @@ static bool resetRfidHardware()
   delay(5);
   mfrc522.PCD_Init();
   tagHeld = false;
+  heldUid = "";
   scanUid = "";
   smScanId = "0";
   absentChecks = 0;
@@ -1667,7 +1669,7 @@ void loop()
       absentChecks=0;
       mfrc522.PICC_HaltA();
     } else if (++absentChecks>=4) {
-      tagHeld=false;absentChecks=0;
+      tagHeld=false;heldUid="";absentChecks=0;
       mfrc522.PCD_StopCrypto1();
       Serial.println("Tag removed - ready for a new presentation");
     }
@@ -1691,7 +1693,7 @@ void loop()
     scanUid = tapUid;
     smScanId = String(esp_random(), HEX) + String(esp_random(), HEX);
   }
-  tagHeld=true;absentChecks=0;nextPresenceCheck=millis()+300;
+  tagHeld=true;heldUid=tapUid;absentChecks=0;nextPresenceCheck=millis()+300;
   displayUid=tapUid;
 
   encrypted = false;

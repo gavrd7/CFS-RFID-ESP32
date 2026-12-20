@@ -37,7 +37,7 @@ enum class RfidAction : uint8_t { Passive, Read, Write };
 enum class RfidResetResult : uint8_t { Busy, Failed, Recovered };
 static RfidResetResult tryRfidReset(bool manual, bool protocol = false);
 static RfidAction rfidAction = RfidAction::Passive;
-static String tftTransferMode, heldUid;
+static String tftTransferMode, heldUid, scanUid, smScanId;
 static bool fwUpdateActive, tagHeld, readArmed, readReady, readError;
 static unsigned long nextPresenceCheck, previewUntil, tagCooldownUntil;
 static uint8_t absentChecks;
@@ -128,8 +128,9 @@ int main() {
     now += RFID_RECOVERY_INTERVAL; tick();
     assert(resets == 3 && rfidAutoAttempts == 3 && rfidHardwareFault);
     // Manual recovery is still available with stale presence and exhausted attempts.
-    tagHeld = true; heldUid = "deadbeef";
+    tagHeld = true; heldUid = "deadbeef"; scanUid = heldUid; smScanId = "abc";
     assert(tryRfidReset(true) == RfidResetResult::Recovered);
+    assert(scanUid.empty() && smScanId == "0");
     assert(resets == 4 && !tagHeld && heldUid.empty() && !rfidHardwareFault && rfidAutoAttempts == 0);
     // A transient initial selection miss must not create a held tag or disarm a write.
     const auto priorHalts = halts, priorStops = cryptoStops;
@@ -141,7 +142,7 @@ int main() {
     assert(!rfidProtocolRecoveryPending && halts == priorHalts && cryptoStops == priorStops);
 
     // Re-selection starts with a real held UID. Both transient exits preserve it and the arm.
-    tagHeld = true; heldUid = "01020304"; nextPresenceCheck = now + 300;
+    tagHeld = true; heldUid = "01020304"; scanUid = heldUid; smScanId = "def"; nextPresenceCheck = now + 300;
     const auto presenceDeadline = nextPresenceCheck;
     for (const bool present : {false, true}) {
         mfrc522.present = present;
@@ -157,6 +158,7 @@ int main() {
     mfrc522.present = false;
     for (int i=0; i<4; ++i) { now += 200; tick(); }
     assert(!tagHeld && wakes >= 5);
+    assert(scanUid == "01020304" && smScanId == "def");
     // Repeated series with good registers do not permit endless automatic resets.
     for (int i=0; i<4; ++i) {
         for (int j=0; j<3; ++j) failRfidPresentation();
