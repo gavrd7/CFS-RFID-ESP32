@@ -2,6 +2,8 @@
 #include <esp_http_client.h>
 #include <time.h>
 #include <atomic>
+#include <Preferences.h>
+#include <cJSON.h>
 #include <esp_random.h>
 #include "spoolman_roots.h"
 
@@ -119,14 +121,144 @@ static void perform() {
   if (status >= 400) job.response = "Spoolman HTTP " + String(status);
 }
 
+// Only the main loop touches the TFT. The worker publishes a bounded summary.
+struct Summary {
+  String scan, title, name, color, weight;
+};
+static Summary screen, pending;
+static String savedBase, scheduled, lookupScan, lookupUid;
+static uint32_t scheduledAt;
+static bool automatic = false, autonomous = false, byFilament = false;
+static bool dirty = false;
+
+static String field(cJSON *obj, const char *key) {
+  const char *value = cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(obj, key));
+  return value ? String(value).substring(0, 48) : String();
+}
+
+static void summarise() {
+  pending = Summary{};
+  pending.scan = lookupScan;
+  pending.title = "Spoolman";
+  pending.name = "Server offline";
+  for (;;) {
+    if (job.status != 200) return;
+    cJSON *list = cJSON_Parse(job.response.c_str());
+    if (!cJSON_IsArray(list)) {
+      cJSON_Delete(list);
+      pending.name = "Invalid response";
+      return;
+    }
+    cJSON *row = cJSON_GetArrayItem(list, 0);
+    if (!row) {
+      cJSON_Delete(list);
+      if (byFilament) { pending.name = "Unlinked tag"; return; }
+      if (!autonomous) { pending.scan = ""; return; } // UI requests the fallback.
+      byFilament = true;
+      prepare(savedBase, "filament", lookupUid, "", "");
+      job.response = "";
+      job.started = millis();
+      perform();
+      continue;
+    }
+    cJSON *f = byFilament ? row : cJSON_GetObjectItemCaseSensitive(row, "filament");
+    pending.title = byFilament ? "Filament only" :
+        cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(row, "archived")) ? "Archived spool" :
+        field(cJSON_GetObjectItemCaseSensitive(f, "vendor"), "name");
+    if (!pending.title.length()) pending.title = "Spoolman";
+    pending.name = field(f, "name");
+    if (!pending.name.length()) pending.name = field(f, "material");
+    pending.color = field(f, "color_hex").substring(0,6);
+    cJSON *grams = cJSON_GetObjectItemCaseSensitive(row, "remaining_weight");
+    if (cJSON_IsNumber(grams)) pending.weight = String(grams->valuedouble, 1) + " g";
+    cJSON_Delete(list);
+    return;
+  }
+}
+
+static void consume(const String &scan) {
+  if (busy.load() || !lookupScan.length()) return;
+  if (pending.scan.length() && pending.scan == scan) {
+    screen = pending;
+    dirty = true;
+  }
+  lookupScan = "";
+  autonomous = false;
+}
+
+static void schedule(const String &scan) {
+  screen = Summary{};
+  dirty = true;
+  scheduled = automatic ? scan : String();
+  scheduledAt = millis();
+}
+
 static void worker(void *) {
   job.started = millis();
   perform();
+  if (lookupScan.length()) summarise();
   busy.store(false);
   vTaskDelete(nullptr);
 }
 
+static bool launch() {
+  job.response = "";
+  job.oversized = false;
+  busy.store(true);
+  if (xTaskCreate(worker, "spoolman", 12288, nullptr, 1, nullptr) == pdPASS) return true;
+  busy.store(false);
+  lookupScan = "";
+  autonomous = false;
+  return false;
+}
+
+static void service(const String &scan, const String &uid, bool passive) {
+  consume(scan);
+  if (!passive || scan != scheduled) scheduled = "";
+  if (!scheduled.length() || busy.load() || millis() - scheduledAt < 1400) return;
+  scheduled = "";
+  if (!prepare(savedBase, "spool", uid, "", "")) return;
+  ticket = "";
+  lookupScan = scan;
+  lookupUid = uid;
+  autonomous = true;
+  byFilament = false;
+  launch();
+}
+
 static void install(WebServer &web, String &latest, String &scanId) {
+  Preferences prefs;
+  if (prefs.begin("spoolman", true)) {
+    String cfg = prefs.getString("server", "");
+    prefs.end();
+    if (validBase(cfg.substring(1))) {
+      savedBase = cfg.substring(1);
+      automatic = cfg.startsWith("1");
+    }
+  }
+  web.on("/spoolman/settings", HTTP_GET, [&web]() {
+    web.sendHeader("Cache-Control", "no-store");
+    web.send(200, "text/plain", String(automatic ? "1" : "0") + savedBase);
+  });
+  web.on("/spoolman/settings", HTTP_POST, [&web]() {
+    if (web.header("X-Spoolman") != "1") return web.send(403,"text/plain","Reader UI required");
+    if (busy.load()) return web.send(429,"text/plain","Reader busy. Try again.");
+    String base = web.arg("base");
+    bool enable = web.arg("auto") == "1";
+    if (!validBase(base)) return web.send(400,"text/plain","Invalid server");
+    String cfg = String(enable ? "1" : "0") + base;
+    Preferences prefs;
+    if (!prefs.begin("spoolman", false)) return web.send(500,"text/plain","Cannot open settings");
+    bool ok = prefs.putString("server", cfg) == cfg.length();
+    prefs.end();
+    if (!ok) return web.send(500,"text/plain","Could not save settings");
+    savedBase = base;
+    automatic = enable;
+    scheduled = "";
+    screen = Summary{};
+    dirty = true;
+    web.send(200,"text/plain","Saved");
+  });
   const char *headers[] = {"X-Spoolman"};
   web.collectHeaders(headers, 1);
   web.on("/spoolman/request", HTTP_POST, [&web, &latest, &scanId]() {
@@ -137,11 +269,15 @@ static void install(WebServer &web, String &latest, String &scanId) {
     if (!prepare(web.arg("base"), web.arg("op"), web.arg("uid"), web.arg("id"), latest))
       return web.send(400, "text/plain", "Check server address and latest scan");
     ticket = String(esp_random(), HEX) + String(esp_random(), HEX);
-    job.response = "";
-    job.oversized = false;
-    busy.store(true);
-    if (xTaskCreate(worker, "spoolman", 12288, nullptr, 1, nullptr) != pdPASS) {
-      busy.store(false);
+    consume(scanId);
+    String op = web.arg("op");
+    if ((op == "spool" || op == "filament") && web.arg("scan") == scanId &&
+        web.arg("uid").equalsIgnoreCase(latest)) {
+      lookupScan = scanId;
+      byFilament = op == "filament";
+      scheduled = "";
+    }
+    if (!launch()) {
       ticket = "";
       return web.send(503, "text/plain", "Reader memory low");
     }

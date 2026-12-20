@@ -359,6 +359,19 @@ void drawDisplay() {
     textCentered(writing?"Present tag to write":"Present tag to read",120,214,&FreeSans9pt7b,SCREEN_MUTED);
     digitalWrite(TFT_CS_PIN,HIGH);return;
   }
+  const auto &sp = Spoolman::screen;
+  if (sp.scan.length() && sp.scan == smScanId && displayMode != "RFID ERROR") {
+    textCentered(elide(sp.title,17),120,79,&FreeSansBold12pt7b,SCREEN_WHITE);
+    textCentered(elide(sp.name,22),120,109,&FreeSans9pt7b,SCREEN_WHITE);
+    if (sp.color.length() == 6) {
+      tft.fillCircle(120,148,24,rgb565(sp.color));
+      tft.drawCircle(120,148,24,SCREEN_MUTED);
+      textCentered("#" + sp.color,120,193,&FreeSans9pt7b,SCREEN_WHITE);
+    }
+    textCentered(sp.weight.length() ? sp.weight : String("Spoolman"),120,222,&FreeSans9pt7b,SCREEN_MUTED);
+    digitalWrite(TFT_CS_PIN,HIGH);
+    return;
+  }
   bool isRead=displayMode=="TAG READ" || displayMode=="PASSIVE READ";
   bool isError=displayMode=="READ ERROR" || displayMode=="RFID ERROR" || displayMode=="WRITE ERROR";
   String brand=isRead?lastReadBrand:selectedBrand;
@@ -400,6 +413,10 @@ static void handleTftTransfer() {
   webServer.send(200,"text/plain","OK");
 }
 void screenStatus(const String &mode) {
+  if (mode=="READY TO WRITE" || mode=="READY TO READ" || mode=="WRITE COMPLETE" || mode=="WRITE ERROR") {
+    smScanId = "0";
+    scanUid = "";
+  }
   displayMode=mode;
   displayDirty=true;
   noteDisplayActivity();
@@ -1583,8 +1600,7 @@ void loop()
 {
   if (scanListening && millis() - scanPollAt > 30000) {
     scanListening = false;
-    scanUid = "";
-    smScanId = "0";
+    if (!Spoolman::automatic) { scanUid = ""; smScanId = "0"; displayDirty = true; }
   }
   serviceAutomaticAP();
   #ifdef DEBUG_CLI
@@ -1622,6 +1638,9 @@ void loop()
   }
   #endif
   webServer.handleClient();
+  Spoolman::service(smScanId, scanUid, rfidAction == RfidAction::Passive &&
+                    !rfidHardwareFault && !fwUpdateActive && !tftTransferMode.length());
+  if (Spoolman::dirty) { displayDirty = true; Spoolman::dirty = false; }
   // Register checks are independent of tag presence; no-tag timeouts are normal.
   if (!tftTransferMode.length() &&
       !fwUpdateActive && rfidRecoveryIntervalElapsed(millis(), lastRfidHealthCheck, 2000)) {
@@ -1689,9 +1708,10 @@ void loop()
     tapUid += String(mfrc522.uid.uidByte[i], HEX);
   }
   Serial.printf("Tag present: UID=%s action=%d\n", tapUid.c_str(), (int)rfidAction);
-  if (scanListening) {
+  if ((scanListening || Spoolman::automatic) && rfidAction == RfidAction::Passive) {
     scanUid = tapUid;
     smScanId = String(esp_random(), HEX) + String(esp_random(), HEX);
+    Spoolman::schedule(smScanId);
   }
   tagHeld=true;heldUid=tapUid;absentChecks=0;nextPresenceCheck=millis()+300;
   displayUid=tapUid;

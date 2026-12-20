@@ -7,7 +7,7 @@ const script = page.split('<script type="module">')[1].split('</script>')[0];
 function setup() {
   const nodes = {};
   const ctx = vm.createContext({URL, URLSearchParams, AbortSignal, setTimeout:fn=>fn(), clearTimeout, location:{hash:""}, document:{
-    getElementById: id => nodes[id] ||= {}
+    getElementById: id => nodes[id] ||= {style:{},setAttribute(){}}
   }});
   vm.runInContext(script,ctx);
   return ctx;
@@ -128,4 +128,16 @@ test('opening Spoolman skips the previous scan', async () => {
   await c.poll(1);
   assert.equal(vm.runInContext('current',c),'');
   assert.match(c.document.getElementById('smstatus').textContent,/Tap a tag/);
+});
+
+test('spool details show zero, skip unknown weights and clear old colours', () => {
+  const c = setup(), get = id => c.document.getElementById('sm'+id);
+  c.details('01234567',{...row,remaining_weight:0,initial_weight:800,filament:{...row.filament,color_hex:'090909'}});
+  assert.equal(get('Bar').value,0);
+  assert.equal(get('Bar').max,800);
+  assert.equal(get('Chip').style.backgroundColor,'#090909');
+  c.details('01234567',row);
+  assert.equal(get('Bar').hidden,true);
+  assert.equal(get('Value6').textContent,'');
+  assert.equal(get('Chip').hidden,true);
 });
