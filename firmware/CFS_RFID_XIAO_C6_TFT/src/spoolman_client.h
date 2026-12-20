@@ -255,10 +255,17 @@ static bool catalogue(WebServer &web) {
     String query = web.arg("q");
     int page = web.arg("page").toInt();
     if (query.length() > 128 || page < 0 || page > 9999) return false;
-    if (op == "findSpool") job.url += "spool?allow_archived=false&filament.name=";
-    else if (op == "findVendor") job.url += "vendor?name=";
-    else job.url += "filament?name=";
-    job.url += encode(query) + "&limit=4&offset=" + String(page * 4);
+    bool spool = op == "findSpool";
+    job.url += spool ? "spool?allow_archived=false&" : op == "findVendor" ? "vendor?" : "filament?";
+    if (query.length()) {
+      String field = web.arg("field");
+      if (spool) job.url += "filament.";
+      if (op != "findVendor" && field == "brand") job.url += "vendor.name=";
+      else if (op != "findVendor" && field == "material") job.url += "material=";
+      else job.url += "name=";
+      job.url += encode(query) + "&";
+    }
+    job.url += "limit=4&offset=" + String(page * 4);
     return true;
   }
   bool spool = op == "newSpool";

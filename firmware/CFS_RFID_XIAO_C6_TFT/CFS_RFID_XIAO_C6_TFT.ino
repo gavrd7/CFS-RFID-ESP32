@@ -1466,7 +1466,7 @@ void setup()
   webServer.on("/material_database.json", HTTP_GET, handleDb);
   webServer.on("/savedb", HTTP_POST, []() {
     if (saveDbFailed) {
-      webServer.send(500, "text/plain", "could not open /matdb.json for write");
+      webServer.send(500, "text/plain", "Local save failed. Check free space on the reader.");
     } else {
       webServer.send(200, "text/plain", "OK");
     }
@@ -2164,10 +2164,8 @@ void handleSaveDbUpload()
     if (upFile) {
       upFile.close();
     }
-    if (LittleFS.exists("/matdb.json")) {
-      LittleFS.remove("/matdb.json");
-    }
-    upFile = LittleFS.open("/matdb.json", "w");
+    // Keep the previous database intact until the complete upload is on flash.
+    upFile = LittleFS.open("/matdb.tmp", "w");
     if (!upFile) saveDbFailed = true;
   } else if (upload.status == UPLOAD_FILE_WRITE) {
     if (upFile) {
@@ -2175,12 +2173,18 @@ void handleSaveDbUpload()
       if (written != upload.currentSize) saveDbFailed = true;
     }
   } else if (upload.status == UPLOAD_FILE_END) {
-    if (upFile) {
-      upFile.close();
+    if (upFile) upFile.close();
+    File staged = LittleFS.open("/matdb.tmp", "r");
+    if (!staged || !upload.totalSize || staged.size() != upload.totalSize) saveDbFailed = true;
+    staged.close();
+    if (saveDbFailed || !LittleFS.rename("/matdb.tmp", "/matdb.json")) {
+      saveDbFailed = true;
+      LittleFS.remove("/matdb.tmp");
     }
   } else if (upload.status == UPLOAD_FILE_ABORTED) {
     saveDbFailed = true;
     if (upFile) upFile.close();
+    LittleFS.remove("/matdb.tmp");
   }
 }
 

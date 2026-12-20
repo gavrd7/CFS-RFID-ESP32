@@ -228,3 +228,51 @@ test('home toolbar places a single offline Spoolman button after Settings', () =
   assert.match(toolbar,/id="smOpen"[\s\S]*MIT License[\s\S]*<svg /);
   assert.doesNotMatch(toolbar,/<img |<script/);
 });
+
+test('search submits product, manufacturer then material and renders matching spools',async()=>{
+  const c=setup(), get=id=>c.document.getElementById('sm'+id), calls=[], buttons=[];
+  c.document.createElement=()=>({});
+  Object.assign(get('Results'),{replaceChildren(){},insertRow:()=>({insertCell:()=>({append:b=>buttons.push(b)})})});
+  get('Kind').value='Spool';
+  get('Query').value='PLA';
+  get('Field').value='all';
+  vm.runInContext("api='https://lan/api/v1'",c);
+  c.fetch=async(url,o)=>{
+    if(o.method==='POST'){
+      assert.equal(o.body.get('op'),'findSpool');
+      assert.equal(o.body.get('q'),'PLA');
+      calls.push(o.body.get('field'));
+      return {status:202,text:async()=>'ticket'};
+    }
+    return {ok:true,status:200,json:async()=>calls.length===3?[row]:[]};
+  };
+  await get('Find').onclick();
+  assert.deepEqual(calls,['name','brand','material']);
+  assert.match(get('Feedback').textContent,/1 shown/);
+  assert.ok(buttons.some(b=>b.textContent==='Prepare CFS tag'));
+});
+test('catalogue exposes search errors and ignores stale results',async()=>{
+  const c=setup(),get=id=>c.document.getElementById('sm'+id);
+  get('Results').replaceChildren=()=>{};
+  get('Kind').value='Vendor';
+  c.request=async()=>{throw Error('offline');};
+  await c.search(0);
+  assert.match(get('Feedback').textContent,/offline/);
+  c.request=async()=>{get('Query').oninput();return [];};
+  await c.search(0);
+  assert.equal(get('Feedback').textContent,'');
+});
+test('template creation retains independent parameters, rejects duplicates and filled variants',()=>{
+  const c=setup();
+  const source={base:{id:'90001',brand:'Generic',name:'Matte',meterialType:'PLA',diameter:'1.75'},
+    kvParam:{filament_density:'1.24',nozzle_temperature_range_low:'190',filament_vendor:'Generic'}};
+  const fields={brand:'Elegoo',name:'Matte',density:1.26,minTemp:195,maxTemp:230};
+  const added=c.cloneMaterial([source],source,fields);
+  assert.equal(added.base.id,'90002');
+  assert.equal(added.kvParam.filament_density,'1.24');
+  assert.equal(added.kvParam.nozzle_temperature_range_low,'190');
+  assert.equal(source.kvParam.filament_vendor,'Generic');
+  assert.throws(()=>c.cloneMaterial([source,added],source,fields),/Already present/);
+  assert.ok(!c.compatible({material:'PLA-CF',diameter:1.75},source.base));
+  assert.ok(c.compatible({material:'PLA+',diameter:1.75},source.base));
+});
