@@ -7,7 +7,7 @@ const script = page.split('<script type="module">')[1].split('</script>')[0];
 function setup() {
   const nodes = {};
   const ctx = vm.createContext({URL, URLSearchParams, AbortSignal, setTimeout:fn=>fn(), clearTimeout, location:{hash:""}, document:{
-    getElementById: id => nodes[id] ||= {style:{},setAttribute(){}}
+    getElementById: id => nodes[id] ||= {style:{},get value(){return this.v??'';},set value(v){this.v=id==='smBar'?Number(v):String(v);},append(child){this.child=child;},setAttribute(k,v){this[k]=v;}}
   }});
   vm.runInContext(script,ctx);
   return ctx;
@@ -124,7 +124,10 @@ test('opening Spoolman skips the previous scan', async () => {
   c.latestScan = async () => ({id:'aa',uid:'0000ABCD'});
   c.request = async () => ({version:'0.27.1'});
   c.document.getElementById('smurl').value = 'https://lan';
+  c.document.getElementById('smSaved').textContent='Test and enable this server';
   await c.document.getElementById('smconnect').onclick();
+  assert.equal(c.document.getElementById('smSaved').textContent,'');
+  assert.equal(c.document.getElementById('smLookup').hidden,false);
   await c.poll(1);
   assert.equal(vm.runInContext('current',c),'');
   assert.match(c.document.getElementById('smstatus').textContent,/Tap a tag/);
@@ -182,4 +185,37 @@ test('save standalone mode requires an active connection and keeps the proxy pre
   vm.runInContext("api='https://lan/prefix/api/v1'",c);
   await get('Save').onclick();
   assert.deepEqual(saves,['https://lan/prefix']);
+});
+
+test('one page at a time, draft retained and write actions kept off lookup', () => {
+  const c = setup(), get = id => c.document.getElementById('sm'+id);
+  const pages = ['Lookup','Read','Catalogue','Profiles','Write','Settings'];
+  const visible = () => pages.filter(id=>!get(id).hidden);
+  assert.deepEqual(visible(),['Settings']);
+  assert.equal(get('GoWrite').disabled,true);
+  vm.runInContext("api='https://lan/api/v1';profilesReady=true;navigate('Lookup')",c);
+  get('Name').value='Matte';
+  for(const id of pages) {
+    get('Go'+id).onclick();
+    assert.deepEqual(visible(),[id]);
+    assert.equal(get('Go'+id)['aria-current'],'page');
+  }
+  assert.equal(get('Name').value,'Matte');
+  c.disconnect();
+  assert.deepEqual(visible(),['Settings']);
+});
+test('filament data stays read-only until the user chooses a destination', () => {
+  const c=setup(), get=id=>c.document.getElementById('sm'+id);
+  vm.runInContext("api='https://lan/api/v1';profilesReady=true;navigate('Read')",c);
+  c.inspectFilament({...row.filament,diameter:1.75,settings_bed_temp:0},'Catalogue');
+  assert.equal(get('Spec5').textContent,'1.75 mm');
+  assert.equal(get('Spec9').textContent,'0 °C');
+  assert.equal(get('Name').value,'');
+  get('Import').onclick();
+  assert.equal(get('Profiles').hidden,false);
+  assert.equal(get('Name').value,'Matte');
+  assert.equal(get('LocalEditor').child,get('Editor'));
+  get('GoWrite').onclick();
+  assert.equal(get('Roll').hidden,false);
+  assert.equal(get('Editor').hidden,true);
 });

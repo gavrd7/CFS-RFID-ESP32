@@ -9,28 +9,34 @@ R"SM(
     #smDialog input[type=text],#smDialog select{width:100%;max-width:360px;margin:0}
     #smDialog progress{display:block;width:100%;max-width:360px;height:10px;margin-top:8px;accent-color:var(--accent)}
     #smDialog [hidden]{display:none!important}
-    #smDialog summary{cursor:pointer;font-weight:600;padding:10px 0}
+    #smNav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin:0 0 16px}
+    #smNav .btn{margin:0;padding:9px 5px;font-size:14px;background:var(--panel2);border:1px solid var(--border);min-height:42px}
+    #smNav .btn[aria-current=page]{background:#1974ba;border-color:var(--accent);color:white}
+    #smNav .btn:disabled{opacity:.55;cursor:default}
+    #smDialog output:empty{display:none}
+    #smDialog #smResults td:first-child{width:60%;text-align:left;white-space:pre-line}
+    #smDialog #smResults td+td{text-align:center}
+    #smDialog #smResults .btn{max-width:100%;margin:3px 0}
+    @media(max-width:540px){#smNav{grid-template-columns:repeat(2,minmax(0,1fr))}}
     #smDialog output{display:block;text-align:center;white-space:pre-line;overflow-wrap:anywhere;padding:12px 0}
     #smChip{display:inline-block;width:23px;height:23px;vertical-align:middle;border-radius:50%;border:1px solid var(--muted);margin-right:9px}
     @media(max-width:540px){#smDialog .smForm td{display:block;width:100%;text-align:left;padding:6px 12px}}
   </style>
   <div class="main">
     <header class="mv-head">
-      <div><strong id="smTitle">Spoolman</strong><span class="mv-sub">Tap a tag once to see its details</span></div>
+      <div><strong id="smTitle">Spoolman</strong><span class="mv-sub" id="smState">Disconnected</span></div>
       <button type="button" class="btn" id="smClose">Back</button>
     </header>
-    <p class="mv-intro" id="smMode"></p>
-    <details id="smSettings" open>
-      <summary>Connection settings</summary>
-      <table class="smForm">
-        <tr><td><label for="smurl">Server URL</label></td>
-          <td><input type="text" inputmode="url" id="smurl" placeholder="http://spoolman.local:7912"></td></tr>
-        <tr><td>Reader display</td><td><label><input id="smAuto" type="checkbox"> Look up tags with the browser closed</label></td></tr>
-      </table>
-      <div class="mv-action-row"><button type="button" class="btn" id="smSave">Save Settings</button></div>
-      <output id="smSaved" aria-live="polite"></output>
-    </details>
-    <div class="mv-action-row"><button type="button" class="btn" id="smconnect">Test and enable</button></div>
+    <nav id="smNav" aria-label="Spoolman pages">
+      <button type="button" class="btn" id="smGoLookup" aria-controls="smLookup">Tag & spool</button>
+      <button type="button" class="btn" id="smGoRead" aria-controls="smRead">Filament data</button>
+      <button type="button" class="btn" id="smGoCatalogue" aria-controls="smCatalogue">Catalogue</button>
+      <button type="button" class="btn" id="smGoProfiles" aria-controls="smProfiles">Local profiles</button>
+      <button type="button" class="btn" id="smGoWrite" aria-controls="smWrite">Write to Spoolman</button>
+      <button type="button" class="btn" id="smGoSettings" aria-controls="smSettings">Settings</button>
+    </nav>
+    <output id="smNotice" aria-live="polite"></output>
+    <section id="smLookup" aria-label="Tag and spool lookup" hidden>
     <output id="smstatus" aria-live="polite">Disabled</output>
     <table id="smDetails" hidden>
       <tr><td>Tag UID</td><td><span id="smValue0"></span></td></tr>
@@ -46,15 +52,36 @@ R"SM(
       <div class="mv-action-row">
         <label for="smtarget">Existing spool ID</label>
         <input id="smtarget" type="number" min="1" style="width:8rem">
+        <button class="btn" id="smPick">Find spool</button>
         <button type="button" class="btn" id="smreview">Review link</button>
       </div>
     </section>
     <div class="mv-action-row" id="smActions" hidden>
-      <button class="btn" id="smUse">Use this filament</button>
+      <button class="btn" id="smUse">View filament</button>
       <button class="btn" id="smUnlink">Unlink tag</button>
     </div>
-    <details id="smCatalogue" hidden>
-      <summary>Spoolman catalogue</summary>
+    </section>
+    <section id="smRead" aria-label="Filament data" hidden>
+      <p class="mv-intro" id="smOrigin">Tap a tag or choose a filament from the catalogue.</p>
+      <table id="smSpec" hidden>
+        <tr><td>Filament ID</td><td id="smSpec0"></td></tr>
+        <tr><td>Manufacturer</td><td id="smSpec1"></td></tr>
+        <tr><td>Product</td><td id="smSpec2"></td></tr>
+        <tr><td>Material</td><td id="smSpec3"></td></tr>
+        <tr><td>Colour</td><td id="smSpec4"></td></tr>
+        <tr><td>Diameter</td><td id="smSpec5"></td></tr>
+        <tr><td>Density</td><td id="smSpec6"></td></tr>
+        <tr><td>Nominal weight</td><td id="smSpec7"></td></tr>
+        <tr><td>Nozzle temperature</td><td id="smSpec8"></td></tr>
+        <tr><td>Bed temperature</td><td id="smSpec9"></td></tr>
+      </table>
+      <div class="mv-action-row">
+        <button class="btn" id="smBrowse">Find filament</button>
+        <button class="btn" id="smImport" hidden>Review local profile</button>
+        <button class="btn" id="smUseRoll" hidden>New spool</button>
+      </div>
+    </section>
+    <section id="smCatalogue" aria-label="Catalogue" hidden>
       <table class="smForm">
         <tr><td>Search</td><td><select id="smKind" aria-label="Search in">
           <option value="Spool">Active spools</option><option value="Filament">Filaments</option>
@@ -63,12 +90,28 @@ R"SM(
       </table>
       <div class="mv-action-row"><button class="btn" id="smPrev" hidden>Previous</button><button class="btn" id="smFind">Search</button><button class="btn" id="smNext" hidden>Next</button></div>
       <table id="smResults"></table>
-    </details>
-    <details id="smProfiles" hidden>
-      <summary>Local profiles</summary>
-      <p class="mv-intro">Review a filament or start from an existing material. These profiles stay on the reader and are excluded from printer uploads.</p>
+    </section>
+    <section id="smProfiles" aria-label="Local profiles" hidden>
+      <p class="mv-intro">Choose a saved profile or review a filament from the reader or catalogue. These profiles stay on the reader and are excluded from printer uploads.</p>
       <table class="smForm">
         <tr><td><label for="smLocal">Saved profiles</label></td><td><select id="smLocal"></select></td></tr>
+      </table>
+      <div id="smLocalEditor"></div>
+      <div class="mv-action-row">
+        <button class="btn" id="smFromRead">Choose filament</button>
+        <button class="btn" id="smStore">Save local profile</button>
+        <button class="btn" id="smToWrite">Write to Spoolman</button>
+      </div>
+    </section>
+    <section id="smWrite" aria-label="Write to Spoolman" hidden>
+      <p id="smWriteTitle" class="mv-intro"></p>
+      <div class="mv-action-row">
+        <button class="btn" id="smExisting">Choose existing filament</button>
+        <button class="btn" id="smClear">New filament</button>
+      </div>
+      <div id="smWriteEditor">
+        <div id="smEditor">
+          <table class="smForm">
         <tr><td><label for="smSource">Local material</label></td><td><select id="smSource"></select></td></tr>
         <tr><td><label for="smBrand">Manufacturer</label></td><td><input type="text" id="smBrand" maxlength="64"></td></tr>
         <tr><td><label for="smVendor">Spoolman vendor ID</label></td><td><input type="text" id="smVendor" maxlength="64"></td></tr>
@@ -79,10 +122,11 @@ R"SM(
         <tr><td><label for="smDensity">Density (g/cm³)</label></td><td><input type="text" id="smDensity" maxlength="64"></td></tr>
       </table>
       <output id="smMatch"></output>
+        </div>
+      </div>
       <div class="mv-action-row">
-        <button class="btn" id="smStore">Save local profile</button>
+        <button class="btn" id="smChooseVendor">Find manufacturer</button>
         <button class="btn" id="smPush">Create filament</button>
-        <button class="btn" id="smClear">New draft</button>
       </div>
       <section id="smRoll" hidden>
         <table class="smForm">
@@ -91,13 +135,81 @@ R"SM(
         </table>
         <div class="mv-action-row"><button class="btn" id="smCreate">Create spool</button></div>
       </section>
-    </details>
-    <output id="smNotice" aria-live="polite"></output>
+    </section>
+    <section id="smSettings" aria-label="Connection settings">
+    <p class="mv-intro" id="smMode"></p>
+      <table class="smForm">
+        <tr><td><label for="smurl">Server URL</label></td>
+          <td><input type="text" inputmode="url" id="smurl" placeholder="http://spoolman.local:7912"></td></tr>
+        <tr><td>Reader display</td><td><label><input id="smAuto" type="checkbox"> Look up tags with the browser closed</label></td></tr>
+      </table>
+    <div class="mv-action-row"><button type="button" class="btn" id="smconnect">Test and enable</button>
+      <button type="button" class="btn" id="smSave">Save Settings</button></div>
+      <output id="smSaved" aria-live="polite"></output>
+    </section>
   </div>
 </dialog>
 <script type="module">
 const el = id => document.getElementById('sm' + id);
 const panel = el('Dialog');
+const pages = ['Lookup','Read','Catalogue','Profiles','Write','Settings'];
+let activePage = 'Settings', selectedFilament = null, profilesReady = false;
+function layoutEditor() {
+  const local = activePage === 'Profiles';
+  el(local ? 'LocalEditor' : 'WriteEditor').append(el('Editor'));
+  el('Editor').hidden = local ? !draftId : !!draftId;
+  el('ToWrite').hidden = !draftId;
+  el('ChooseVendor').hidden = !!draftId;
+  el('Clear').hidden = !draftId;
+  el('WriteTitle').textContent = draftId
+    ? 'New spool for filament #'+draftId+' · '+val('Brand')+' '+val('Name')
+    : 'Create a filament from a local material or enter its details below.';
+}
+function navigate(to) {
+  if (to==='Read' && !selectedFilament && scanned) inspectFilament(scanned.filament,'Tag '+current);
+  activePage = api ? to : 'Settings';
+  for (const id of pages) {
+    el(id).hidden = id !== activePage;
+    const button = el('Go'+id);
+    button.disabled = id !== 'Settings' && (!api || (!profilesReady && ['Profiles','Write'].includes(id)));
+    button.setAttribute('aria-current',id===activePage ? 'page' : 'false');
+  }
+  el('State').textContent = api ? 'Connected' : 'Disconnected';
+  notice('');
+  layoutEditor();
+  panel.scrollTop = 0;
+}
+for (const name of pages) el('Go'+name).onclick = () => navigate(name);
+
+function inspectFilament(f, origin='') {
+  selectedFilament = f;
+  el('Origin').textContent = origin || 'Tap a tag or choose a filament from the catalogue.';
+  el('Spec').hidden = !f;
+  el('Import').hidden = el('UseRoll').hidden = !f || !profilesReady;
+  const unit = (n,s) => n == null ? '' : n+' '+s;
+  const fields = f ? ['#'+f.id,f.vendor?.name,f.name,f.material,f.color_hex && '#'+f.color_hex,
+    unit(f.diameter,'mm'),unit(f.density,'g/cm³'),unit(f.weight,'g'),
+    unit(f.settings_extruder_temp,'°C'),unit(f.settings_bed_temp,'°C')] : [];
+  for (let i=0;i<10;i++) el('Spec'+i).textContent = fields[i] || '—';
+}
+function browse(kind) {
+  el('Kind').value = kind;
+  el('Query').value = '';
+  el('Kind').onchange();
+  navigate('Catalogue');
+}
+el('Pick').onclick = () => browse('Spool');
+el('Browse').onclick = () => browse('Filament');
+el('ChooseVendor').onclick = () => browse('Vendor');
+el('Existing').onclick = el('FromRead').onclick = () => navigate('Read');
+el('ToWrite').onclick = () => navigate('Write');
+function choose(target) {
+  if (!selectedFilament || !profilesReady) return;
+  useProfile(fromFilament(selectedFilament));
+  navigate(target);
+}
+el('Import').onclick = () => choose('Profiles');
+el('UseRoll').onclick = () => choose('Write');
 let scanned = null, profiles = [], revision = '', materialList = [], draftId = 0, page = 0;
 const notice = message => el('Notice').textContent = message;
 const val = key => el(key).value.trim();
@@ -148,11 +260,11 @@ function useProfile(p={}) {
   el('Store').hidden = !draftId;
   el('Initial').value = p.weight ?? '';
   el('Remaining').value = '';
-  el('Profiles').open = true;
+  layoutEditor();
   refreshMatches();
 }
 function options() {
-  el('Local').replaceChildren(new Option('New draft',''));
+  el('Local').replaceChildren(new Option('Select a saved profile',''));
   for (const p of profiles.filter(x=>x.server===api))
     el('Local').add(new Option('#'+p.id+' · '+label(p),p.id));
   el('Source').replaceChildren(new Option('Separate reader profile',''));
@@ -173,9 +285,11 @@ async function loadProfiles(epoch) {
   } catch { notice('Local materials unavailable. Reopen Spoolman after the database loads.'); }
   options();
   useProfile();
-  el('Profiles').open = false;
-  el('Profiles').hidden = false;
-  el('Catalogue').hidden = false;
+  profilesReady = true;
+  el('GoProfiles').disabled = el('GoWrite').disabled = false;
+  el('Import').hidden = el('UseRoll').hidden = !selectedFilament;
+
+
 }
 function action(key, fn) {
   el(key).onclick = async () => {
@@ -193,9 +307,9 @@ el('Source').onchange = () => {
   if (!draftId && p) useProfile(p);
   else refreshMatches();
 };
-el('Profiles').oninput = refreshMatches;
-action('Clear',()=>useProfile());
-action('Use',()=>{ useProfile(fromFilament(scanned.filament)); el('Profiles').scrollIntoView(); });
+el('Editor').oninput = refreshMatches;
+action('Clear',()=>{useProfile(); navigate('Write');});
+action('Use',()=>{ inspectFilament(scanned.filament,'Tag '+current); navigate('Read'); });
 action('Store',async () => {
   const p = draft(), epoch = session;
   if (!p.id || !p.name || !p.brand || !p.material || !(p.diameter>0)) throw Error('Check name, manufacturer, material and diameter.');
@@ -243,21 +357,26 @@ async function search(index) {
       kind==='Vendor' ? row.name+' #'+row.id : label(fromFilament(row))+' #'+row.id;
     const btn = document.createElement('button');
     btn.className = 'btn';
-    btn.textContent = kind==='Spool' ? 'Select spool' : kind==='Vendor' ? 'Use manufacturer' : 'Use filament';
+    btn.textContent = kind==='Spool' && !el('link').hidden && current ? 'Select spool' : kind==='Vendor' ? 'Use manufacturer' : 'View filament';
     line.insertCell().append(btn);
     btn.onclick = () => {
-      if (kind==='Spool') {
-        if (el('link').hidden || !current) return notice('Tap an unlinked tag first.');
+      if (kind==='Spool' && !el('link').hidden && current) {
+
         el('target').value = row.id;
-        el('link').scrollIntoView();
+        navigate('Lookup');
       } else {
         if (kind==='Vendor') {
+          if (!profilesReady) return notice('Local profiles are still loading.');
+          if (draftId) useProfile();
           el('Brand').value = row.name;
           el('Vendor').value = row.id;
-          el('Profiles').open = true;
+          navigate('Write');
           refreshMatches();
-        } else useProfile(fromFilament(row));
-        el('Profiles').scrollIntoView();
+        } else {
+          inspectFilament(row.filament || row,kind==='Spool' ? 'Spool #'+row.id : 'Catalogue');
+          navigate('Read');
+        }
+
       }
     };
   }
@@ -289,14 +408,14 @@ action('Push',async () => {
   if (epoch!==session) return;
   const found = rows.map(fromFilament).filter(x=>x.vendor===p.vendor || similar(p,x));
   if (found.length) {
-    el('Catalogue').open = true;
+
     el('Kind').value = 'Filament';
     el('Query').value = p.name;
     await search(0);
     if (epoch!==session) return;
     if (found.some(x=>x.vendor===p.vendor && norm(x.name)===norm(p.name) &&
         norm(x.material)===norm(p.material) && norm(x.hex)===norm(p.hex) && x.diameter===p.diameter))
-      return notice('Matching filament found. Select it in the catalogue.');
+      { navigate('Catalogue'); return notice('Matching filament found. Select it in the catalogue.'); }
   }
   if (!confirm(['Create a separate Spoolman filament?',label(p),'Density '+p.density+' g/cm³',
       ...found.slice(0,6).map(x=>'Possible match #'+x.id+' · '+label(x))].join('\n'))) return;
@@ -322,6 +441,7 @@ action('Create',async () => {
 });
 
 async function openSpoolman() {
+  navigate('Settings');
   panel.showModal();
   const epoch = session;
   el('connect').disabled = el('Save').disabled = el('url').disabled = true;
@@ -333,10 +453,10 @@ async function openSpoolman() {
     if (cfg.length > 1) el('url').value = cfg.slice(1);
     el('Auto').checked = cfg.startsWith('1');
     el('Mode').textContent = el('Auto').checked ? 'Standalone lookups on' : 'Standalone lookups off';
-    el('Settings').open = !el('Auto').checked;
+
     if (el('Auto').checked) await connect();
   } catch {
-    if (epoch === session) show('Could not read settings.');
+    if (epoch === session) el('Saved').textContent = 'Could not read settings.';
   } finally {
     if (!api && epoch === session) el('connect').disabled = el('url').disabled = false;
     el('Save').disabled = false;
@@ -363,6 +483,7 @@ el('Save').onclick = async () => {
 
 function details(uid,row) {
   scanned = row;
+  if (activePage==='Lookup' || activePage==='Read') inspectFilament(row?.filament, row ? 'Tag '+uid : '');
   el('Actions').hidden = !row;
   el('Unlink').hidden = !row?.id;
   el('Details').hidden = !row;
@@ -392,9 +513,10 @@ function disconnect() {
   generation++;
   clearTimeout(timer);
   details('',null);
-  el('Catalogue').hidden = el('Profiles').hidden = true;
+  profilesReady = false;
+  inspectFilament(null);
   el('Results').textContent = '';
-  el('Catalogue').open = false;
+
   notice('');
   el('Saved').textContent = '';
   api = current = lastScan = '';
@@ -402,6 +524,7 @@ function disconnect() {
   el('target').value = '';
   el('connect').disabled = el('url').disabled = false;
   el('connect').textContent = 'Test and enable';
+  navigate('Settings');
   show('Disabled');
 }
 const show = message => el('status').textContent = message;
@@ -518,7 +641,7 @@ async function connect() {
   el('connect').disabled = el('url').disabled = true;
   try {
     const base = server(el('url').value);
-    show('Connecting from reader…');
+    el('Saved').textContent = 'Connecting from reader…';
     // Ignore presentations from before this connection, including a previous visit.
     const baseline = await latestScan();
     if (epoch !== session) return;
@@ -529,18 +652,22 @@ async function connect() {
     if (!match || (+match[1] === 0 && +match[2] < 27)) throw Error('Requires Spoolman 0.27.0+');
     api = base;
     el('connect').textContent = 'Disconnect';
+    el('Saved').textContent = '';
+    navigate('Lookup');
     show('Connected · Tap a tag once.');
     loadProfiles(epoch).catch(()=>{ if (epoch===session) notice('Could not load local profiles.'); });
     poll(epoch);
   } catch (error) {
     if (epoch !== session) return;
     el('url').disabled = false;
-    show('Connection failed · ' + error.message);
+    el('Saved').textContent = 'Connection failed · '+error.message;
   }
   el('connect').disabled = false;
 };
 
-el('connect').onclick = connect;
+el('connect').onclick = () => connect();
+el('Auto').onchange = el('url').oninput = () => { el('Saved').textContent = ''; };
+navigate('Settings');
 if (location.hash === '#spoolman') openSpoolman();
 
 el('review').onclick = async () => {
@@ -564,7 +691,7 @@ el('review').onclick = async () => {
     const result = await lookup(api, uid);
     if (result?.id !== id) throw Error('Link could not be verified.');
     if (token === generation) details(uid,result);
-    if (token === generation) show('Link verified · ' + uid + '\n' + describe(result));
+    if (token === generation) show('Link verified · ' + uid);
   } catch (error) {
     if (token === generation) show(error.message + (submitted ? '\nCheck Spoolman before retrying.' : ''));
   } finally {
