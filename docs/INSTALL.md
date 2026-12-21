@@ -131,7 +131,7 @@ Click **Verify** (✓) to compile first. If successful, click **Upload**. Watch 
 2. **Prepare the complete sketch** from this release, including its `partitions.csv`. Select the XIAO ESP32-C6 with 4 MB flash; verify the custom partition layout is actually used and the application is no larger than its 0x1B0000-byte slot. Do not flash just the OTA application `.bin` to the old layout.
 3. **Flash once over USB** to install the new partition table and firmware. The old local database/configuration may be lost or reformatted; this is an expected migration risk, not a normal OTA behaviour. Keep the USB cable available for recovery.
 4. **Restore the reader configuration** through Settings (Wi-Fi/AP, hostname, printer host/IP). Enter the printer root password under **Settings → Printer SSH Password** and save; a publicly compiled image cannot contain the password from your old private sketch.
-5. **Restore the local database** with **Database Updater → Select file → Update Database** using your saved JSON. Alternatively, **Sync From Printer** can restore the printer’s current material list, but **may not recover custom entries stored only on the reader**. Confirm the entries before continuing.
+5. **Restore the local database** with **Database Updater → Select file → Update Database** using your saved JSON. Alternatively, **Review replacement from printer** can restore the printer’s current material list, but **may not recover custom entries stored only on the reader**. Confirm the entries before continuing.
 6. **Test ordinary OTA updating.** In **Settings → Firmware Updater**, upload only the **`CFS-RFID-XIAO-ESP32C6-OTA.bin`** application image from a successful tagged release or Actions artifact. After the successful flash and restart, verify the local database, printer SSH password and Wi-Fi settings are retained.
 
 **After migration:** Use **only the application OTA `.bin`** for web updates — never a bootloader, partitions, filesystem, merged-flash or arbitrary ESP32 binary. Ordinary OTA writes an inactive application partition, so it should **preserve the separate LittleFS data partition**. Hardware testing confirmed OTA upload/reboot and retention of the saved printer SSH password; the reader’s material database was also restored after the initial USB migration. OTA remains manual, cannot change the partition layout and does not guarantee automatic rollback.
@@ -140,7 +140,7 @@ Click **Verify** (✓) to compile first. If successful, click **Upload**. Watch 
 
 ### Build assets from GitHub Actions
 
-The `Build ESP32-C6 / ESP32-S3 firmware and release assets` workflow compiles **both the XIAO ESP32-C6 and the ESP32-S3 target**. It packages the **tested XIAO OTA application binary**, a versioned XIAO Arduino sketch ZIP, **editable generic ESP32-C6 and ESP32-S3 Super Mini / Zero source-only ZIPs**, the **XIAO wiring reference PDF**, **`enclosure_stls.zip`** (including the XIAO enclosure 3MF), and **SHA-256 checksums for every asset**. It takes the wiring and enclosure files from the same repository commit used to build the firmware, so releases automatically include revisions when those files change. Source code is also available from GitHub. Tagged `v*` releases attach these files when the build passes. The build is pinned to ESP32 core 3.3.3 and LibSSH-ESP32 5.10.0; it must pass CI and be hardware-tested before relying on release binaries. **If compilation fails or the binary is too large, no OTA binary should be published.**
+The `Build ESP32-C6 / ESP32-S3 firmware and release assets` workflow compiles **XIAO and generic ESP32-C6, plus Waveshare, Super Mini and generic ESP32-S3 profiles**. It packages the **tested XIAO OTA application binary**, a versioned XIAO Arduino sketch ZIP, **editable generic ESP32-C6 and ESP32-S3 Super Mini / Zero source-only ZIPs**, the **XIAO wiring reference PDF**, **`enclosure_stls.zip`** (including the XIAO enclosure 3MF), and **SHA-256 checksums for every asset**. It takes the wiring and enclosure files from the same repository commit used to build the firmware, so releases automatically include revisions when those files change. Source code is also available from GitHub. Tagged `v*` releases attach these files when the build passes. The build is pinned to ESP32 core 3.3.3 and LibSSH-ESP32 5.10.0; it must pass CI and be hardware-tested before relying on release binaries. **If compilation fails or the binary is too large, no OTA binary should be published.**
 
 The embedded web interface does not require a separate LittleFS filesystem upload. The public OTA `.bin` remains **XIAO ESP32-C6 only**; other boards must compile their own board-compatible firmware. Both source-only ZIPs contain the shared sketch and the relevant board setup documentation.
 
@@ -193,13 +193,18 @@ When ready, configure a compatible Creality printer's address and SSH access. Th
 The web interface provides these separate manual actions:
 
 - **Database Updater → Select file / Update Database:** upload a local `material_database.json` to restore the reader’s material database. This remains available for recovery.
-- **Database Updater → Sync From Printer:** retrieve the live material database directly from the configured printer using the existing SSH/SCP-backed sync function.
-- **Material Database → Sync Live From Printer:** the same printer retrieval operation, also accessible where you edit materials.
-- **Material Database → Push to Printer:** send edited material information back to the printer after reviewing changes.
+- **Material Database → Download a copy** lets you download the current reader or current printer JSON directly, including on a first visit. Keep separate copies before making changes.
+- **Review replacement from printer** is available in both Database Updater and Material Database. It compares the live printer data with the reader. Check the listed removals and replacements. Cancel if you need to keep unsent changes. Confirming copies the printer database onto the reader.
+- **Previous reader backup** holds the reader state saved before the last replacement in this browser at this reader address. A replacement updates that snapshot. Download it first if you want to keep it. If browser storage fails, replacement stops before saving. Clearing site data can remove this backup.
+- **Push to printer** merges one material or all eligible changes into the live printer database. Deleting a local entry never deletes it from the printer.
 
-**Back up your printer's material database before your first push.** A bad or incomplete transfer could damage printer configuration. Avoid experimenting with database writes on a production printer. The transfer and validation routines are intentionally kept unchanged from the tested firmware.
+### Editing and verifying a printer material
 
-![Printer sync in the web UI](../screenshots/web-ui-sync.PNG)
+1. With the printer idle, download both databases. Sync from the printer before editing existing records. Keep that page open so the review can compare against the synced copy.
+2. Edit a material or use **Spoolman → Filament data → Prepare CFS tag** to copy a compatible template. Check the inherited settings and assigned ID. Preparing a tag leaves the printer and physical tag unchanged.
+3. Select the material or whole database and choose **Review Push to Printer**. Check the target and proposed changes. If an ID conflicts or the printer has changed, keep a copy of your edits and reconcile them before retrying.
+4. Confirm only when satisfied. The transfer checks the backup and verifies the result. If verification fails, check the live database and printer backup before retrying. Reboot only when safe.
+5. Download the current printer database and check the material ID. Use that same ID for the CFS tag.
 
 ## 9. Common problems
 

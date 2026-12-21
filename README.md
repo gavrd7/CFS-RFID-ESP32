@@ -12,11 +12,13 @@ Built around an **ESP32-C6 or ESP32-S3 development board**, an **RC522 RFID read
 
 ![Finished CFS RFID device](images/rfid-printer.JPG)
 
-**Current firmware: v1.5.0** — configurable display sleep, RFID wake and integrated recovery settings. See [releases](https://github.com/gavrd7/CFS-RFID-ESP32/releases) for downloads.
+**Firmware v2.0.0** — optional Spoolman inventory, reviewed printer transfers and separate reader and printer backups. See [releases](https://github.com/gavrd7/CFS-RFID-ESP32/releases) for downloads.
 
 > **OTA-capable firmware (introduced after v1.0.1).** Supports manual browser firmware updates and CI-built release downloads. **Upgrading from v1.0.1 or earlier requires a one-time USB flash with new partitions and can erase the reader’s local database and settings.** See the migration instructions below.
 
 ## What can it do?
+
+- **Connect to Spoolman** to identify a roll with one tap, browse inventory, add spools and prepare a CFS tag from a filament.
 
 - **Scan a tag:** Hold a compatible RFID tag near the reader to see its details on the display.
 - **Read or write on demand:** Open the web page and choose the action you want. The device **does not write tags automatically**.
@@ -139,17 +141,28 @@ On the **tested XIAO**, once the **dual-OTA partition layout** is installed over
 
 Firmware uploads are manual; there is no automatic download from GitHub. **The web update endpoint has no verified authentication or signed-image enforcement; keep the device on a trusted local network only.**
 
+## Spoolman
+
+Open the spool icon beside Settings and enter your trusted Spoolman server URL. Test the connection and save the address. Opening Spoolman reconnects to the saved server. Leave standalone lookups off unless you want passive tag scans sent to that server with the browser closed.
+
+- **Tag & spool** shows the last scan until the next tap. Linking or unlinking changes the association in Spoolman and leaves the physical tag untouched.
+- **Catalogue** searches active spools and filaments. **Add to Spoolman** adds physical rolls to an existing filament or creates a filament first.
+- **Filament data → Prepare CFS tag** lets you select an existing reader material or copy a compatible template. Check the product, colour, density and temperature range. The template supplies the remaining slicer settings.
+- **Local profiles** stay on the reader. To use a new material on the printer, create a material database entry and push it separately. Use **Write Tag** on the home screen when ready to write.
+
+Spoolman is optional. The reader can still read and write tags without an inventory server.
+
 ## Printer sync and push
 
-The web interface also has separate actions to **sync/download material data from the printer** and **push/upload entries to the printer**.
+Open **Settings → Material Database**. Start by downloading the current reader and printer databases. Both downloads work in a new browser and leave both devices unchanged.
 
-**Database Updater:** Use **Download Database** to back up the current local `material_database.json`. Use **Select file → Update Database** to restore that JSON, or **Sync From Printer** to retrieve the configured printer’s current material database. Printer sync may not recover custom material entries stored only on the reader. All actions are manual.
+| Goal | Action |
+| --- | --- |
+| Copy printer materials to the reader | **Review replacement from printer** shows what would be removed or replaced. Cancel if you have local changes to keep. |
+| Send reader materials to the printer | Choose one material or the whole database, then **Review Push to Printer**. A whole-database merge preserves printer-only records. |
+| Recover the reader | Use **Database Updater → Select file → Update Database** with a saved JSON file. **Previous reader backup** is browser-specific. |
 
-**Firmware updates:** The old unsafe updater was removed in v1.0.1; the subsequent OTA-capable firmware introduced the replacement updater. First-time migration from No OTA still requires USB. Thereafter, manually upload a **board-compatible** OTA application binary via the web interface; published precompiled OTA images are for the tested XIAO only.
-
-**These are manual actions, not automatic background synchronisation.** Back up the printer's material database before your first push, and avoid testing database writes on a production printer until you understand the recovery process.
-
-![Printer push interface](screenshots/web-ui-push.PNG)
+Sync before editing existing materials and keep the same page open for the push. Review the changes while the printer is idle. Reboot is optional. See the [installation guide](docs/INSTALL.md) for safeguards and [v2.0.0 release notes](docs/v2.0.0.md) for upgrade advice.
 
 ## 3D-printable enclosure
 
