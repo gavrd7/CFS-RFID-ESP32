@@ -40,6 +40,10 @@ R"SM(
     #smDialog .smInline input[type=text]{flex:1;min-width:110px}
     #smDialog .smInline .btn{margin:0}
     @media(max-width:680px){#smDialog #smResults td{display:block;width:100%;text-align:left}#smDialog #smResults td:first-child{border:0}#smDialog #smResults tr{display:block}}
+  #smExternalResults{max-height:min(35vh,320px);overflow-y:auto;overscroll-behavior:contain}
+    #smExternalResults button{display:flex;align-items:center;gap:10px;width:100%;padding:12px;text-align:left;background:transparent;color:inherit;font:inherit;border:0;border-bottom:1px solid #47617c;cursor:pointer}
+    #smExternalResults button:is(:hover,:focus-visible,[aria-pressed=true]){background:#304660}
+    #smExternalResults span,#smRollChip{display:inline-block;width:22px;height:22px;flex:none;border:1px solid #aac0d3;border-radius:50%}
   </style>
   <div class="main">
     <header class="mv-head">
@@ -170,8 +174,9 @@ R"SM(
         <tr><td><label for="smDensity">Density (g/cm³)</label></td><td><input type="text" id="smDensity" maxlength="64"></td></tr>
       </table>
       <details class="smMore" id="smExternal"><summary>Look up a colour in SpoolmanDB</summary>
-      <div class="smInline"><input type="text" aria-label="SpoolmanDB query" id="smExternalQuery" placeholder="ELEGOO Matte Black"><button type="button" class="btn" id="smExternalSearch">Search</button></div>
-      <select hidden id="smExternalResults" aria-label="Choose catalogue colour"></select><output id="smExternalMsg"></output></details>
+      <div class="smInline"><input type="text" aria-label="SpoolmanDB query" id="smExternalQuery" placeholder="Colour or product, e.g. Black"><button type="button" class="btn" id="smExternalSearch">Search</button></div>
+      <div hidden id="smExternalResults" role="group" aria-label="Choose catalogue colour"></div>
+      <button type="button" hidden class="btn" id="smMoreColours">Load more colours</button><output id="smExternalMsg"></output></details>
       <details class="smMore" id="smAdvanced"><summary>Full reader material record</summary>
         <p>Choose a local material first. This edits the reader database directly, independently of the saved Spoolman link. A later manual printer push can include these changes.</p>
         <input type="text" id="smFilter" placeholder="Filter fields, e.g. pressure" aria-label="Filter material fields">
@@ -187,6 +192,9 @@ R"SM(
       </div>
       <section id="smRoll" hidden>
         <table class="smForm">
+          <tr><td>Colour</td><td><div class="smInline"><span id="smRollChip"></span><span id="smRollHex"></span>
+            <button type="button" class="btn" id="smVariant">Different colour</button></div>
+            <small>Colour comes from the filament. Choose another filament or create a colour variant.</small></td></tr>
           <tr><td><label for="smCount">Count</label></td><td><input type="number" id="smCount" min="1" max="50" value="1"></td></tr>
           <tr><td><label for="smInitial">Starting weight (g)</label></td><td><input type="number" id="smInitial" min="0" step="any" list="smSizes"></td></tr>
           <tr><td>Fill level</td><td><select id="smFill" aria-label="Fill level"><option value="full">Full</option><option value="used">Used weight</option><option value="remaining">Remaining weight</option><option value="measured">Measured weight</option></select></td></tr>

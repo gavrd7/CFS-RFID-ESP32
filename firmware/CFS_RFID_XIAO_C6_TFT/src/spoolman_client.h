@@ -254,7 +254,9 @@ static bool catalogue(WebServer &web) {
   if (op == "external") {
     String query = web.arg("q");
     if (!query.length() || query.length() > 180) return false;
-    job.url += "external/filament/search?limit=12&query=" + encode(query);
+    long offset = web.arg("offset").toInt();
+    if (offset < 0 || offset > 1000000) return false;
+    job.url += "external/filament/search?limit=12&offset=" + String(offset) + "&query=" + encode(query);
     return true;
   }
   if (op == "spoolFields" || op == "filamentFields") {

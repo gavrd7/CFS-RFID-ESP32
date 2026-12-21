@@ -346,3 +346,39 @@ test('hex and opacity round trip',()=>{
   get('Opacity').value=255;get('Opacity').oninput();
   assert.equal(get('Hex').value,'090909');
 });
+test('colour search keeps the brand across pages and applies the selected hex',async()=>{
+  const c=setup(),get=id=>c.document.getElementById('sm'+id),calls=[],buttons=[];
+  c.document.createElement=()=>({style:{},append(){},setAttribute(){}});
+  Object.assign(get('ExternalResults'),{replaceChildren(){buttons.length=0;},append(b){buttons.push(b);}});
+  get('Brand').value='Eryone';
+  get('ExternalQuery').value='Black';
+  c.request=async(_,body,op,{q,offset})=>{
+    calls.push([op,q,offset]);
+    return offset?[{manufacturer:'ERYONE',color_hexes:['001122','111111']}]:
+      Array(12).fill({manufacturer:'Other',color_hex:'000000'});
+  };
+  await get('ExternalSearch').onclick();
+  assert.equal(buttons.length,0);
+  assert.equal(get('MoreColours').hidden,false);
+  await get('MoreColours').onclick();
+  assert.deepEqual(calls,[['external','Eryone Black',0],['external','Eryone Black',12]]);
+  assert.equal(get('MoreColours').hidden,true);
+  buttons[0].onclick();
+  assert.equal(get('Hex').value,'001122');
+  get('Brand').oninput();
+  assert.equal(get('ExternalResults').hidden,true);
+});
+test('different colour opens an unsaved variant and retains roll fields',async()=>{
+  const c=setup(),get=id=>c.document.getElementById('sm'+id);
+  c.useProfile({id:26,brand:'Eryone',name:'TPU',hex:'090909',weight:1000});
+  assert.equal(get('RollHex').textContent,'#090909');
+  get('Location').value='Dry box';
+  get('Remaining').value='0';
+  await get('Variant').onclick();
+  assert.equal(get('Hex').value,'');
+  assert.equal(get('Brand').value,'Eryone');
+  assert.equal(get('Roll').hidden,true);
+  assert.equal(get('External').open,true);
+  assert.equal(get('Remaining').value,'0');
+  assert.equal(get('Location').value,'Dry box');
+});

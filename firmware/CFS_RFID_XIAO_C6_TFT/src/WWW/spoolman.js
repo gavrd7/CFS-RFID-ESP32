@@ -119,7 +119,7 @@ function label(p) {
 }
 function fromFilament(f) {
   return {id:f.id,brand:f.vendor?.name,vendor:f.vendor?.id,name:f.name,material:f.material,
-          diameter:f.diameter,density:f.density,hex:f.color_hex,weight:f.weight,tare:f.spool_weight};
+          diameter:f.diameter,density:f.density,hex:f.color_hex,colors:f.multi_color_hexes,weight:f.weight,tare:f.spool_weight};
 }
 function draft() {
   return {server:api,id:draftId,source:val('Source'),brand:val('Brand'),vendor:Number(val('Vendor')),
@@ -136,17 +136,24 @@ function refreshMatches() {
     old && 'Saved · '+label(old),found.length && 'Possible matches',
     ...found.slice(0,5).map(x=>(x.source ? 'Local #'+x.source : 'Filament #'+x.id)+' · '+label(x))].filter(Boolean).join('\n');
 }
-function useProfile(p={}) {
+let variant=false;
+function useProfile(p={},keepRoll=false) {
+  variant=false;
   ++vendorVersion;
   draftId = p.id || 0;
   links('Local',draftId?{id:draftId,vendor:{id:p.vendor}}:null);
   links('Write',draftId?{id:draftId,vendor:{id:p.vendor}}:null);
-  resetRoll(p);
+  if(!keepRoll) resetRoll(p);
+  const colours=String(p.colors || p.hex || '').split(',').map(x=>x.trim()).filter(x=>/^[a-f0-9]{6}([a-f0-9]{2})?$/i.test(x));
+  el('RollHex').textContent=colours.length?colours.map(x=>'#'+x).join(' · '):'Unknown';
+  el('RollChip').hidden=!colours.length;
+  el('RollChip').style.backgroundColor=colours.length?'#'+colours[0]:'transparent';
   resetExtras('F');
   for(const k of Object.keys(filamentFields)) el('F'+k).value='';
   el('Advanced').open=false;
   el('Vendors').hidden=true;
-  el('ExternalResults').hidden=true;
+  clearColours();
+  el('ExternalQuery').value='';
   const saved = profiles.find(x=>x.server===api && x.id===draftId);
   el('Local').value = saved ? String(draftId) : '';
   el('Source').value = saved?.source || p.source || '';
@@ -157,8 +164,7 @@ function useProfile(p={}) {
   el('Roll').hidden = !draftId;
   el('Push').hidden = !!draftId;
   el('Store').hidden = !draftId;
-  el('Initial').value = p.weight ?? '';
-  el('Remaining').value = '';
+  if(!keepRoll) el('Initial').value = p.weight ?? '';
   layoutEditor();
   refreshMatches();
 }
@@ -508,7 +514,7 @@ action('Push',async () => {
   const created = await request(api+'/filament',payload,'newFilament');
   if (session!==epoch) return;
   if (!created?.id) throw Error('Check Spoolman before retrying.');
-  useProfile(fromFilament(created));
+  useProfile(fromFilament(created),variant);
   if (originalWeight) el('Initial').value=originalWeight;
   notice('Created filament #'+created.id+'. You can now create a spool.');
 });
@@ -632,6 +638,7 @@ el('Opacity').oninput=el('Picker').oninput=()=>{
 };
 let vendorVersion=0;
 el('Brand').oninput=()=>{
+  clearColours();
   vendorVersion++;
   el('Vendor').value='';
   el('Vendors').hidden=true;
@@ -646,29 +653,76 @@ async function findVendor() {
   select.hidden=!found.length;
   select.onchange=()=>{
     const v=found.find(x=>x.id===Number(select.value));
-    if(v) {el('Vendor').value=v.id;el('Brand').value=v.name;select.hidden=true;refreshMatches();}
+    if(v) {clearColours();el('Vendor').value=v.id;el('Brand').value=v.name;select.hidden=true;refreshMatches();}
   };
   const exact=found.filter(v=>norm(v.name)===norm(brand));
   if(exact.length===1){select.value=exact[0].id;select.onchange();}
   else if(!found.length) notice('No vendor found. Try a shorter manufacturer name.');
 }
 action('ChooseVendor',findVendor);
-action('ExternalSearch',async()=>{
-  const q=val('ExternalQuery') || [val('Brand'),val('Material'),val('Name')].filter(Boolean).join(' ');
-  if(!q) throw Error('Enter a manufacturer or filament name.');
-  const epoch=session, id=draftId;
-  el('ExternalResults').hidden=true;
+action('Variant',()=>{
+  const p=draft();
+  useProfile({...p,id:0,hex:''},true);
+  variant=true;
+  el('External').open=true;
+  notice('Choose the new colour and check the product name. Create the filament first, then confirm the spool. Your roll details are retained.');
+  el('Hex').focus?.();
+});
+let colourSearch=null;
+function clearColours(){
+  colourSearch=null;
+  el('ExternalResults').hidden=el('MoreColours').hidden=true;
+  el('ExternalMsg').textContent='';
+}
+el('ExternalQuery').oninput=clearColours;
+async function loadColours(){
+  const state=colourSearch, list=el('ExternalResults');
+  if(!state || state.busy) return;
+  state.busy=true;
   el('ExternalMsg').textContent='Searching…';
-  const rows=await request(api+'/info',null,'external',{q});
-  if(epoch!==session || id!==draftId) return;
-  const select=el('ExternalResults');
-  select.replaceChildren(new Option('Choose a colour…',''));
-  for(const r of rows) for(const hex of r.color_hexes || [r.color_hex]) {
-    if(hex) select.add(new Option([r.manufacturer,r.name,r.material,'#'+hex].join(' · '),hex));
-  }
-  select.hidden=select.options.length<2;
-  el('ExternalMsg').textContent=select.hidden?'No colours found. Try fewer words.':'Choose a colour or override it manually.';
-  select.onchange=()=>{if(select.value){el('Hex').value=select.value;syncColour();}};
+  try {
+    const rows=await request(api+'/info',null,'external',{q:state.q,offset:state.offset});
+    if(state!==colourSearch || state.epoch!==session || state.brand!==val('Brand')) return;
+    state.offset+=rows.length;
+    for(const r of rows){
+      if(state.brand && norm(r.manufacturer)!==norm(state.brand)) continue;
+      for(const hex of r.color_hexes || [r.color_hex]){
+        if(!/^[a-f0-9]{6}([a-f0-9]{2})?$/i.test(hex)) continue;
+        const title=[r.manufacturer,r.name,r.material,'#'+hex].join(' · ');
+        if(state.seen.has(title)) continue;
+        state.seen.add(title);
+        const btn=document.createElement('button'), chip=document.createElement('span');
+        btn.type='button';
+        chip.style.backgroundColor='#'+hex;
+        btn.append(chip,title);
+        btn.onclick=()=>{
+          state.selected?.setAttribute('aria-pressed','false');
+          state.selected=btn;
+          btn.setAttribute('aria-pressed','true');
+          el('Hex').value=hex;
+          syncColour();
+          refreshMatches();
+        };
+        list.append(btn);
+      }
+    }
+    list.hidden=!state.seen.size;
+    el('MoreColours').hidden=rows.length<12;
+    el('ExternalMsg').textContent=(state.brand || 'All manufacturers')+' · '+state.seen.size+' colours'+
+      (list.hidden?' · Try fewer words or check the manufacturer.':' · Select a colour or enter a hex code.');
+  } catch(err){
+    if(state===colourSearch) el('ExternalMsg').textContent=err.message;
+  } finally {state.busy=false;}
+}
+action('MoreColours',loadColours);
+action('ExternalSearch',async()=>{
+  clearColours();
+  const brand=val('Brand'), q=[brand,val('ExternalQuery')].filter(Boolean).join(' ');
+  if(!q) throw Error('Enter a manufacturer or filament name.');
+  el('ExternalResults').replaceChildren();
+  el('ExternalResults').scrollTop=0;
+  colourSearch={brand,q,epoch:session,offset:0,seen:new Set()};
+  await loadColours();
 });
 const filamentFields={Weight:'weight',Tare:'spool_weight',Price:'price',Nozzle:'settings_extruder_temp',Bed:'settings_bed_temp',Article:'article_number',Comment:'comment',ExternalId:'external_id',Colors:'multi_color_hexes'};
 function newFilamentBody(p) {
