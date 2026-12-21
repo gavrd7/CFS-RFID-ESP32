@@ -200,6 +200,12 @@ Enable **Look up tags with the browser closed** if you want passive scans sent t
 3. Choose **Link scanned tag** and confirm the association. Use **Unlink tag** to remove it. Neither action writes the physical tag. To read the actual CFS data, use **Read Tag** on the home screen.
 4. Use **Open Spool**, **Open Filament** or **Open Vendor** to inspect the corresponding record in Spoolman.
 
+Here, **spool #21** is the physical roll with 947.51 g remaining. **View filament** opens **filament #20**, the product shared by rolls of the same filament. Check that the suggested product is PLA Matte and the colour is black.
+
+| Tag & spool | Filament data |
+| --- | --- |
+| <img src="../screenshots/spoolman/tag-and-spool.jpg" width="350" alt="Linked ELEGOO spool 21 with 947.51 g remaining in CFS Box 1 Tray 4"> | <img src="../screenshots/spoolman/filament-data.jpg" width="350" alt="ELEGOO Matte Black filament with suggested product PLA Matte and colour #090909"> |
+
 ### Add a roll to inventory
 
 A filament describes a product and colour. A spool represents one physical roll. In **Catalogue**, choose a search category and match field. Press **Search** or Enter. Leave the query empty to browse 4, 8, 12 or 20 results per page.
@@ -207,6 +213,12 @@ A filament describes a product and colour. A spool represents one physical roll.
 - **Existing filament** — select **Add spool**. Check starting weight, fill level and empty spool weight. For measured weight, include the empty spool in the measurement. Add location, lot, price, dates, comments or server-defined extra fields as needed. Check the count before saving.
 - **New filament** — choose **Add to Spoolman → New filament**. Use **Find vendor** to select the manufacturer. Look up the colour in SpoolmanDB or use the colour picker and hex field. Review any possible matches before creating the filament, then add the physical spool.
 - **Use current CFS selection** copies the home screen selection. **Use scanned tag** copies the filament from the last linked scan. Adding another roll leaves the original link in place.
+
+Search for the manufacturer first. In this example, **Bambu** returns Yellow ABS. Use **Add spool** if that matches your roll. The form on the right shows a different example where the home selection is white Bambu Lab ABS and the last scanned tag belongs to ELEGOO. Check the source and colour before saving.
+
+| Find an existing filament | Choose the source for a new entry |
+| --- | --- |
+| <img src="../screenshots/spoolman/catalogue.jpg" width="350" alt="Catalogue search for Bambu showing Yellow ABS and the View filament and Add spool actions"> | <img src="../screenshots/spoolman/add-to-spoolman.jpg" width="350" alt="Add to Spoolman with Bambu Lab ABS selected at home and ELEGOO on the scanned tag"> |
 
 ### From Spoolman to a CFS tag
 
@@ -216,6 +228,18 @@ A filament describes a product and colour. A spool represents one physical roll.
 4. Choose **Review and prepare tag**. Check the material ID and confirm. This loads the writer and saves any new material locally. **Local profiles** can remember a match for the reader without adding a printer database record.
 5. If the printer lacks the ID, [push the material](#editing-and-verifying-a-printer-material) and verify it. Return to the home screen, check the selection and choose **Write Tag**. Present the tag until completion. If the result is uncertain, read it back before trying again.
 6. Check the brand and type on the printer after the CFS reads the tag. Link its UID in Spoolman separately if needed.
+
+### Check the prepared tag and the printer result
+
+The **Ready** message below shows the local material ID **#90005**, spool size **1 KG** and colour **#090909** for the ELEGOO example above. At this stage the reader is waiting for you to select **Write Tag**.
+
+<p align="center"><img src="../screenshots/spoolman/ready-to-write.jpg" width="340" alt="Writer ready for 1 kg of black Elegoo PLA Matte, reader material 90005"></p>
+
+These two examples started as separate filament records in Spoolman. The whole-database push included Prusament PETG. A later single-material push added Bambu Lab ABS. After both tags were written, the Creality CFS read them and the K2 displayed the matching brands and material types.
+
+| Prusament PETG | Bambu Lab ABS |
+| --- | --- |
+| <img src="../screenshots/spoolman/k2-prusament-petg.jpg" width="400" alt="K2 identifying Prusament PETG after reading its RFID tag"> | <img src="../screenshots/spoolman/k2-bambu-lab-abs.jpg" width="400" alt="K2 identifying Bambu Lab ABS after reading its RFID tag"> |
 
 ## 8. Printer integration (optional)
 

@@ -83,6 +83,16 @@ Open the spool icon beside Settings and enter your trusted Spoolman server URL. 
 
 Spoolman is optional. The reader can still read and write tags without an inventory server.
 
+| Tap a linked roll | Check the filament | Prepare the tag |
+| --- | --- | --- |
+| <img src="screenshots/spoolman/tag-and-spool.jpg" width="260" alt="Linked ELEGOO spool 21 with 947.51 g remaining in CFS Box 1 Tray 4"> | <img src="screenshots/spoolman/filament-data.jpg" width="260" alt="ELEGOO Matte Black filament with suggested product PLA Matte and colour #090909"> | <img src="screenshots/spoolman/ready-to-write.jpg" width="260" alt="Writer ready for 1 kg of black Elegoo PLA Matte, reader material 90005"> |
+
+**On the printer** — Both examples below started as filament records in Spoolman. After the materials were pushed to the K2 and the tags were written, the Creality CFS recognised each roll.
+
+| Prusament PETG | Bambu Lab ABS |
+| --- | --- |
+| <img src="screenshots/spoolman/k2-prusament-petg.jpg" width="400" alt="K2 identifying Prusament PETG after reading its RFID tag"> | <img src="screenshots/spoolman/k2-bambu-lab-abs.jpg" width="400" alt="K2 identifying Bambu Lab ABS after reading its RFID tag"> |
+
 For a complete example, see [From Spoolman to a CFS tag](docs/INSTALL.md#from-spoolman-to-a-cfs-tag).
 
 ## Printer sync and push
