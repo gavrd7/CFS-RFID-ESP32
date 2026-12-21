@@ -91,3 +91,53 @@ test('staged reader database is compressed and round-trips losslessly',async()=>
   c.CompressionStream=undefined;
   assert.equal(await (await c.readerDbForm(data)).get('file').text(),data);
 });
+test('whole database combines edits and additions, retaining printer-only entries in one upload',async()=>{
+  const s=setup();
+  await s.c.syncLiveFromPrinter();
+  s.disk.result.list[0].base.rank=20;
+  add(s.disk);add(s.live);
+  Object.assign(s.live.result.list[1].base,{id:'90001',name:'Printer only'});
+  s.c.jsonDb=serialize(s.disk);
+  s.get('pushMaterial').value='all';
+  let preview;
+  s.c.reviewTransfer=async text=>{preview=text;return true;};
+  await s.c.pushToPrinter();
+  assert.match(preview,/1 added · 1 updated · 1 unchanged · 0 deleted/);
+  assert.match(preview,/Update #00001/);
+  assert.match(preview,/Add #99999/);
+  assert.equal(s.live.result.list[0].base.rank,20);
+  assert.equal(s.live.result.list[1].base.name,'Printer only');
+  assert.equal(s.live.result.count,3);
+  assert.deepEqual(s.posts,['/savedb','reader/pushdb?ticket=token']);
+  await s.c.pushToPrinter();
+  assert.equal(s.posts.length,2);
+});
+test('whole database preserves a printer-only change across subsequent merges',async()=>{
+  const s=setup();
+  await s.c.syncLiveFromPrinter();
+  s.live.result.list[0].base.rank=33;
+  add(s.disk);
+  s.get('pushMaterial').value='all';
+  for(const rank of [14,15]){
+    s.disk.result.list[1].base.rank=rank;
+    s.c.jsonDb=serialize(s.disk);
+    await s.c.pushToPrinter();
+    assert.equal(s.live.result.list[0].base.rank,33);
+    assert.equal(s.live.result.list[1].base.rank,rank);
+  }
+});
+test('whole database blocks all writes on conflict, duplicate, cancellation or failed verification',async()=>{
+  for(const mode of ['conflict','duplicate','cancel','corrupt']){
+    const s=setup();
+    await s.c.syncLiveFromPrinter();s.posts.length=0;
+    add(s.disk);
+    if(mode==='conflict'){s.live.result.list[0].base.rank++;s.disk.result.list[0].base.rank+=2;}
+    if(mode==='duplicate'){add(s.disk);s.disk.result.list[2].base.id='90002';}
+    s.confirm=mode!=='cancel';s.corrupt=mode==='corrupt';
+    s.c.jsonDb=serialize(s.disk);
+    s.get('pushMaterial').value='all';s.get('mmReboot').checked=true;
+    await s.c.pushToPrinter();
+    assert.equal(s.posts.length,s.corrupt?1:0,mode);
+    if(s.corrupt)assert.match(s.get('mmMessage').textContent,/readback mismatch/);
+  }
+});

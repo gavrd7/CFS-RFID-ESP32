@@ -1039,7 +1039,7 @@ static const char indexData[] PROGMEM = R"==(<!DOCTYPE html>
       var rows = "<tr><th>Brand</th><th>Name</th><th>Type</th><th></th><th></th></tr>";
       var list = matDbObj.result.list;
       const target=document.getElementById('pushMaterial');
-      target.replaceChildren(new Option('Choose one local material…',''));
+      target.replaceChildren(new Option('Choose what to push…',''),new Option('Whole database (merge all local materials)','all'));
       for(const {base:b} of list) target.add(new Option('#'+b.id+' · '+b.brand+' '+b.name,b.id));
       var templateOpts = "<option value=\"-1\">-- Blank --</option>";
       for (var i = 0; i < list.length; i++) {
@@ -1261,11 +1261,8 @@ static const char indexData[] PROGMEM = R"==(<!DOCTYPE html>
       }
       return db;
     }
-    function planMaterial(live,local,id,baseline) {
-      const list=live.result.list, row=local.result.list.find(r=>r.base.id===id);
-      if(!row) throw Error('Choose one material to push.');
-      const old=list.find(r=>r.base.id===id), prior=baseline?.result.list.find(r=>r.base.id===id);
-      if(old && sameDb(old,row)) throw Error('Already identical. Nothing to push.');
+    function reviewMaterial(list,row,old,prior) {
+      const id=row.base.id;
       if(old && (!prior || !sameDb(old,prior))) throw Error('ID conflict or changed printer record. Back up local edits, sync and reapply them.');
       if(!old && (prior || !/^9\d{4}$/.test(id))) throw Error('Deleted or reserved ID. Create a new custom material.');
       const b=row.base;
@@ -1284,24 +1281,54 @@ static const char indexData[] PROGMEM = R"==(<!DOCTYPE html>
          !['nozzle_temperature','nozzle_temperature_initial_layer','nozzle_temperature_range_low','nozzle_temperature_range_high'].every(key=>/^\d+$/.test(k[key])) ||
          ![b.minTemp,b.maxTemp,+k.nozzle_temperature,+k.nozzle_temperature_initial_layer,+k.nozzle_temperature_range_high].every(t=>t<=Math.max(...list.map(r=>Math.max(r.base.maxTemp,+r.kvParam.nozzle_temperature_range_high)))))
         throw Error('Check pressure advance, diameter and nozzle settings against the printer catalogue.');
-      const merged=JSON.parse(JSON.stringify(live)), result=merged.result;
-      if(old) result.list[list.indexOf(old)]=row;
-      else result.list.push(row);
-      result.count=result.list.length;
-      result.version='9876543210';
-      const body=JSON.stringify(merged);
-      checkedDb(body);
       const lines=[(old?'Update':'Add')+' #'+id+' · '+b.brand+' '+b.name+' · '+b.meterialType,
         'Printer '+row.printerIntName+' · '+b.diameter+' mm · '+b.minTemp+'–'+b.maxTemp+' °C · '+b.density+' g/cm³',
         'Slicer range '+row.kvParam.nozzle_temperature_range_low+'–'+row.kvParam.nozzle_temperature_range_high+' °C · density '+row.kvParam.filament_density,
-        'Count '+list.length+' → '+result.count+' · version '+live.result.version+' → '+result.version,
-        'Other printer records remain unchanged. Check inherited settings before confirming.',
         old?'Changes from live record':'Differences from compatible live record #'+template.base.id];
       for(const section of ['base','kvParam']) for(const key of Object.keys(row[section]))
         if(!sameDb(template[section][key],row[section][key]))
           lines.push(section+'.'+key+'  '+JSON.stringify(template[section][key])+' → '+JSON.stringify(row[section][key]));
       if(!old) lines.push('Full new record',JSON.stringify(row,null,2));
-      return {body,preview:lines.join('\n')};
+      return lines.join('\n');
+    }
+    function planMaterial(live,local,id,baseline) {
+      const all=id==='all', list=live.result.list;
+      const selected=local.result.list.filter(r=>all || r.base.id===id);
+      if(!selected.length) throw Error('Choose one material or the whole database.');
+      const merged={...live,result:{...live.result,list:[...list]}};
+      const result=merged.result, changes=[], details=[], preserved=[];
+      let added=0;
+      for(const row of selected) {
+        const key=row.base.id, index=list.findIndex(r=>r.base.id===key);
+        const old=list[index], prior=baseline?.result.list.find(r=>r.base.id===key);
+        if(old && sameDb(old,row)) continue;
+        // A change on the printer alone is not an instruction to undo it.
+        if(all && prior && sameDb(prior,row)) { preserved.push('#'+key); continue; }
+        try { details.push(reviewMaterial(list,row,old,prior)); }
+        catch(e) { throw Error('#'+key+' · '+e.message); }
+        if(old) result.list[index]=row;
+        else { result.list.push(row); added++; }
+        changes.push(key);
+      }
+      if(!changes.length) throw Error(preserved.length?'No local changes. Preserved printer changes for '+preserved.join(', '):'Already identical. Nothing to push.');
+      // Two simultaneous additions may duplicate one another even though
+      // neither product was present in the original printer database.
+      for(const row of result.list) {
+        if(!changes.includes(row.base.id)) continue;
+        if(result.list.some(other=>other!==row && ['brand','name'].every(k=>
+          other.base[k].trim().toLowerCase()===row.base[k].trim().toLowerCase())))
+          throw Error('Duplicate brand and product for #'+row.base.id+'. Nothing uploaded.');
+      }
+      result.count=result.list.length;
+      result.version='9876543210';
+      const body=JSON.stringify(merged);
+      checkedDb(body);
+      const summary=[all?'Whole database · merge':'Single material',
+        added+' added · '+(changes.length-added)+' updated · '+(result.count-changes.length)+' unchanged · 0 deleted',
+        'Count '+list.length+' → '+result.count+' · version '+live.result.version+' → '+result.version,
+        preserved.length?'Keeping newer printer changes for '+preserved.join(', '):'',
+        'Check inherited settings before confirming.'].filter(Boolean).join('\n');
+      return {body,changes,preview:[summary,...details].join('\n\n')};
     }
     async function transferText(url,options={}) {
       const res=await fetch(url,{cache:'no-store',redirect:'error',signal:AbortSignal.timeout(60000),...options});
@@ -1333,7 +1360,7 @@ static const char indexData[] PROGMEM = R"==(<!DOCTYPE html>
       };
       if(!host) return report('Set the printer host in settings first.',true);
       const id=dbEl('pushMaterial').value, reboot=push && dbEl('mmReboot').checked;
-      if(push && !id) return report('Choose one local material first.',true);
+      if(push && !id) return report('Select a material or the whole database first.',true);
       transferBusy=true;
       let sent=false, verified=false, saving=false;
       try {
@@ -1372,7 +1399,7 @@ static const char indexData[] PROGMEM = R"==(<!DOCTYPE html>
         if(!raw.ticket) throw Error('Missing reader review ticket. Check firmware.');
         const plan=planMaterial(live,checkedDb(initial),id,printerBaseline?.host===host?printerBaseline.db:null);
         if(!await reviewTransfer('Target '+host+' · verified backup required before replacement.\n'+
-          (reboot?'Reboot after verified readback.\n':'')+plan.preview,'Confirm push of #'+id,raw.text))
+          (reboot?'Reboot after verified readback.\n':'')+plan.preview,id==='all'?'Confirm whole database merge ('+plan.changes.length+' changes)':'Confirm push of #'+id,raw.text))
           return report('Push aborted. No upload requested.');
         await unchanged();
         const query='?ticket='+encodeURIComponent(raw.ticket);
@@ -1384,12 +1411,15 @@ static const char indexData[] PROGMEM = R"==(<!DOCTYPE html>
         verified=true;
         if(printerBaseline?.host===host){
           const rows=printerBaseline.db.result.list;
-          const updated=readback.result.list.find(r=>r.base.id===id);
-          const i=rows.findIndex(r=>r.base.id===id);
-          if(i<0) rows.push(updated); else rows[i]=updated;
+          for(const key of plan.changes){
+            const updated=readback.result.list.find(r=>r.base.id===key);
+            const i=rows.findIndex(r=>r.base.id===key);
+            if(i<0) rows.push(updated); else rows[i]=updated;
+          }
+          printerBaseline.db.result.count=rows.length;
         }
         if(reboot) await transferText(base+'/verified-reboot'+query,{method:'POST'});
-        report('Pushed and verified #'+id+' and all other records.'+(reboot?' Reboot requested.':''));
+        report('Pushed and verified '+(id==='all'?plan.changes.length+' changes':'#'+id)+' and all other records.'+(reboot?' Reboot requested.':''));
       } catch(e) {
         report((verified?'Pushed and verified. Reboot unconfirmed. ':sent?'Push failed or unconfirmed. Check the live file and .cfs.bak before retrying. ':push?'Push aborted. ':saving?'Sync failed. Reload and check reader storage. ':'Sync failed. ')+e.message,true);
       } finally {transferBusy=false;}
@@ -2053,8 +2083,8 @@ R"==(
             <input id="mmSync" type="submit" class="btn" value="Sync Live From Printer" onClick="syncLiveFromPrinter();">
           </div>
           <small style="display:block;opacity:0.7;margin:4px 0 10px;">Pull the live material database directly from the configured printer.</small>
-          <div class="mv-action-row"><label for="pushMaterial">Material to push</label><select id="pushMaterial"></select></div>
-          <small>Sync before editing existing records. Review one material at a time. No printer changes until confirmation.</small>
+          <div class="mv-action-row"><label for="pushMaterial">Push to printer</label><select id="pushMaterial"></select></div>
+          <small>Select one material or the whole database. Sync before editing existing records. The whole database merges additions and edits without deleting printer-only materials. Review before confirming.</small>
           <div class="mv-action-row mv-reboot-row">
             <label><input type="checkbox" id="mmReboot"> Reboot printer after push</label>
           </div>
