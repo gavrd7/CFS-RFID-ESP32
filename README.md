@@ -1,54 +1,37 @@
-# CFS RFID — ESP32-C6 / ESP32-S3 Reader & Writer
+# CFS RFID
 
-**Read and write Creality CFS-compatible filament RFID tags using a small, standalone device with a screen and web interface.** You can also manage filament entries and manually transfer material data to and from a compatible Creality printer.
+**Read and write Creality CFS filament tags, manage materials and look up rolls in Spoolman from a single ESP32 reader.** Choose a filament in your browser, write a tag and check the result on the reader’s colour display. The reader works independently of Spoolman and the printer.
 
-Built around an **ESP32-C6 or ESP32-S3 development board**, an **RC522 RFID reader**, and a **1.54-inch ST7789 colour display**. The **Seeed Studio XIAO ESP32-C6** remains the project's hardware-tested reference board. Other ESP32-C6 boards can use the [generic Arduino source](docs/GENERIC_ESP32C6.md), while **ESP32-S3 Super Mini and ESP32-S3-Zero** support was contributed and physically tested by [darklight72](https://github.com/darklight72) ([PR #6](https://github.com/gavrd7/CFS-RFID-ESP32/pull/6)).
+[Download firmware](https://github.com/gavrd7/CFS-RFID-ESP32/releases) · [Installation and wiring](docs/INSTALL.md) · [Using Spoolman](docs/INSTALL.md#using-spoolman) · [v2.0.0 release notes](docs/v2.0.0.md)
 
-> **Based on DnG-Crafts/K2-RFID:** This implementation adds an ESP32-C6-based single-board design (developed and tested on the XIAO), TFT interface, updated web UI and printer integration. The original Arduino project is credited to **[DnG-Crafts/K2-RFID](https://github.com/DnG-Crafts/K2-RFID)**.
-
-> **Security warning — local network only:** This firmware is intended for use on a **trusted local network**, not the public internet. The web interface (port **80**) and printer-transfer service (port **8081**) do not currently provide a verified authentication/access-control layer for sensitive operations. **Do not port-forward either service, place the ESP32 in a public-facing reverse proxy, or expose it to untrusted networks.** Anyone able to connect to the device may be able to alter configuration, initiate RFID operations or trigger printer database transfers. Use an isolated/trusted Wi-Fi network, change the default AP password, and keep printer credentials private. See [Security notes](docs/SECURITY.md).
-
-> **Printer SSH password compatibility ([Issue #2](https://github.com/gavrd7/CFS-RFID-ESP32/issues/2)):** A contributor reported LibSSH-ESP32 authentication failures with a backslash (`\`) in the printer root password. However, a separate K2 test successfully connected and pulled the material database with a trailing backslash. This is **not a universal restriction**. See the [installation guide](docs/INSTALL.md#4-open-and-configure-the-firmware) for C++ escaping and troubleshooting.
+> [!WARNING]
+> **Upgrading from v1.0.1 or earlier, or any No OTA layout?** Back up `material_database.json` using **Database Updater → Download Database** and record your Wi-Fi, access point and printer settings **before flashing**. Moving to dual OTA requires a one-time USB flash that can erase local data. An OTA binary cannot change the partition layout. Follow the [USB migration guide](docs/INSTALL.md#moving-an-existing-reader-to-web-firmware-updates).
 
 ![Finished CFS RFID device](images/rfid-printer.JPG)
 
-**Firmware v2.0.0** — optional Spoolman inventory, reviewed printer transfers and separate reader and printer backups. See [releases](https://github.com/gavrd7/CFS-RFID-ESP32/releases) for downloads.
+## What you can do
 
-> **OTA-capable firmware (introduced after v1.0.1).** Supports manual browser firmware updates and CI-built release downloads. **Upgrading from v1.0.1 or earlier requires a one-time USB flash with new partitions and can erase the reader’s local database and settings.** See the migration instructions below.
-
-## What can it do?
-
-- **Connect to Spoolman** to identify a roll with one tap, browse inventory, add spools and prepare a CFS tag from a filament.
-
-- **Scan a tag:** Hold a compatible RFID tag near the reader to see its details on the display.
-- **Read or write on demand:** Open the web page and choose the action you want. The device **does not write tags automatically**.
-- **Choose filament details:** Select an existing filament or create a custom entry using the web interface.
-- **See information on the screen:** The TFT shows material names, filament colours, tag status and confirmations.
-- **Automatic display sleep:** Settings → Display offers 30 minutes (default), 1 hour, 3 hours or Never. The LCD controller sleeps while the reader and web interface remain active; scanning a tag wakes the screen. On existing wiring the LED backlight remains powered, so a dimly illuminated black screen is normal. No wiring changes are required.
-- **Sync with a printer:** Use the web interface to manually download material information from your printer or send updated entries back to it.
-- **Troubleshoot over USB:** Use the serial diagnostic CLI for system information, temperatures, CPU frequency, Wi-Fi, RFID, TFT and LED tests.
-- **Choose an AP policy:** Keep the access point enabled, disable it, or automatically switch it off when Wi-Fi is stable and restore it if connectivity is lost.
-- **Run from one board:** The reader, screen, web interface and printer connection run on a compatible ESP32-C6 or ESP32-S3 board. See the [C6](docs/GENERIC_ESP32C6.md) and [S3](docs/ESP32_S3.md) hardware guides for board-specific setup.
-
-### A look at the web interface
+| Task | How it works |
+| --- | --- |
+| Identify a roll | Present a compatible tag to see its filament details on the display. Open **Spoolman → Tag & spool** to look up the linked roll, remaining weight and location with one tap. |
+| Write a CFS tag | Choose the brand, filament type, spool size and colour. Select **Write Tag**, present a tag and wait for confirmation. |
+| Manage inventory | Search Spoolman, add filaments and physical spools, or link a tag to a roll. Linking changes the inventory association only. |
+| Prepare a material | Match a Spoolman filament to an existing material or copy a compatible template and review its settings. |
+| Keep the printer in sync | Back up either database, review a pull from the printer or push one material or a whole-database merge. |
 
 | Main screen | Reading a tag |
 | --- | --- |
 | ![Web interface home screen](screenshots/web-ui-home.PNG) | ![Tag read details in the web interface](screenshots/web-ui-tag-read.PNG) |
 
-You can also manage filament records and review printer transfers:
+## Choose your board
 
-| Material database | Printer sync |
+| Board | Installation |
 | --- | --- |
-| ![Filament material database](screenshots/web-ui-material-database.PNG) | ![Printer sync page](screenshots/web-ui-sync.PNG) |
+| Seeed Studio XIAO ESP32-C6 | Hardware-tested reference build. Use the [XIAO guide](docs/INSTALL.md) for USB setup and the XIAO application binary for subsequent OTA updates. |
+| Other ESP32-C6 boards | Use the [generic C6 source and pin guide](docs/GENERIC_ESP32C6.md). Check GPIOs, antenna selection and flash layout on your board. |
+| ESP32-S3 Super Mini / Zero | Use the [S3 source and wiring guide](docs/ESP32_S3.md). These boards have contributor-reported hardware testing. |
 
-## Alternative ESP32-C6 and ESP32-S3 boards
-
-The **Seeed XIAO ESP32-C6 remains the officially tested reference board**. Other ESP32-C6 variants may work with suitable SPI/GPIO wiring, flash capacity, and board-specific boot/antenna handling, but they are **not yet hardware verified**.
-
-Releases provide **precompiled OTA firmware for the tested XIAO board only**. For other boards, download **`CFS-RFID-ESP32C6-Generic-Source-<version>.zip`**, which contains an editable Arduino sketch with the generic profile enabled and **the tested XIAO GPIO assignments pre-populated**. Keep those defaults if your board exposes the same GPIO numbers and the peripherals are wired accordingly; otherwise adjust `board_config.h` using the pin-mapping guide. Verify your board's reserved pins, flash capacity and partition compatibility, then compile and upload via USB. **Do not flash the XIAO OTA `.bin` to another board.** See [Generic ESP32-C6 setup](docs/GENERIC_ESP32C6.md).
-
-**ESP32-S3 Super Mini / Zero:** [darklight72](https://github.com/darklight72) contributed and reported hardware testing for RFID read/write, printer database read/write, OTA, networking and TFT operation on both S3 boards ([PR #6](https://github.com/gavrd7/CFS-RFID-ESP32/pull/6)). Releases provide a separate **`CFS-RFID-ESP32S3-SuperMini-Zero-Source-<version>.zip`** with editable source and preconfigured S3 GPIOs, not a precompiled S3 firmware binary. Select an appropriate ESP32-S3 board target in Arduino IDE and follow the [ESP32-S3 wiring and installation guide](docs/ESP32_S3.md). Other S3 variants may need different pins or flash configuration.
+**The published OTA binary is for the XIAO ESP32-C6 only.** Compile a matching application for other boards.
 
 ## What you'll need
 
@@ -66,8 +49,6 @@ For the pin-by-pin connections, see the **[wiring reference (PDF)](docs/Wiring_R
 
 ## Quick installation
 
-This is the short version for getting started. **Follow the [full installation guide](docs/INSTALL.md)** for library requirements, wiring and first-time setup.
-
 1. **Assemble the hardware.** Connect the board, RC522 and TFT. The [wiring PDF](docs/Wiring_Reference.pdf) covers the tested XIAO; for other boards follow the [generic C6](docs/GENERIC_ESP32C6.md) or [S3](docs/ESP32_S3.md) wiring tables. Check the display module's supply and backlight requirements.
 2. **Install Arduino IDE and the ESP32 board package.** Install the external libraries listed in the [install guide](docs/INSTALL.md).
 3. **Open the sketch:** `firmware/CFS_RFID_XIAO_C6_TFT/CFS_RFID_XIAO_C6_TFT.ino` for the XIAO, or the corresponding **C6 Generic Source** / **S3 Source** ZIP from the release. The sketch folder retains its original XIAO name for compatibility.
@@ -77,45 +58,8 @@ This is the short version for getting started. **Follow the [full installation g
 
 **Important:** If you're updating an already configured board, keep **Erase All Flash disabled** to avoid unnecessarily wiping stored settings. See the installation guide for LittleFS considerations.
 
-## Network and Access Point management
-
-In the web interface's network settings, select the AP mode that suits your installation:
-
-| Mode | Behaviour |
-| --- | --- |
-| Always enabled | Keep the device's setup Access Point available alongside configured Wi-Fi. |
-| Automatic | Start with AP available, disable it after 10 seconds of stable station connectivity, and restore it after 30 seconds of sustained connection loss. Requires configured Wi-Fi. |
-| Always disabled | Use station-only mode; the AP stays disabled even if Wi-Fi fails. |
-
-Automatic mode is opt-in. Existing enabled/disabled preferences are preserved during upgrade. On downgrade to firmware without automatic mode, the automatic preference is treated as AP enabled. If using station-only mode, retain USB access for recovery in case network credentials or connectivity change.
-
-Automatic AP management was inspired by contributor-reported thermal improvements, particularly on ESP32-S3 hardware. Actual temperatures depend on the board, enclosure, network and workload. It does not trigger printer transfers or change filament records.
-
-## Serial diagnostics
-
-Connect the ESP32 to a computer with a USB data cable and open Arduino IDE Serial Monitor (or another serial terminal) at **115200 baud**, with newline termination. Enter `help` to list commands.
-
-| Command | Purpose |
-| --- | --- |
-| `build`, `status` | Firmware identity and system status |
-| `cpu` | Report current CPU frequency |
-| `cpu 80`, `cpu 160` | Temporarily change CPU frequency on C6 or S3 |
-| `cpu 240` | S3 only; rejected on C6 |
-| `temp`, `temp watch on`, `temp watch off` | Current/peak internal temperature and live monitoring |
-| `temp watch 10` | Set monitoring interval to 10 seconds |
-| `wifi info`, `wifi detail`, `wifi power` | Wi-Fi diagnostics and transmit-power information |
-| `ap status` | Actual AP/STA operating state (change AP policy in web settings) |
-| `heap`, `flash` | Memory and flash information |
-| `rfid ver`, `rfid status`, `rfid reset`, `rfid scan`, `rfid dump` | RFID troubleshooting; dump reads tag data, not a write command |
-| `display status`, `display test`, `display restore` | TFT diagnostics |
-| `led on`, `led off`, `led blink` | LED diagnostics where supported by the hardware |
-| `reboot` | Restart the device |
-
-Clock changes are temporary and revert to the board's build default on reboot (160 MHz observed on the XIAO C6). The C6 supports a maximum of 160 MHz; S3 supports up to 240 MHz. The startup log reports the actual clock. Diagnostics may be rejected while an RFID operation or transfer is active. Use a spare tag for troubleshooting, and avoid running disruptive tests during normal operation.
-
-The XIAO C6 integration was physically tested at 80 and 160 MHz, including RFID operations and printer database transfers. The contributor tested the original diagnostics on C6 and S3 boards; the final revised automatic AP policy should not be assumed physically validated on every S3 variant.
-
-For source builds, install **Adafruit NeoPixel** in addition to the existing libraries listed in the [installation guide](docs/INSTALL.md).
+> [!CAUTION]
+> **Use a trusted, isolated local network.** The web interface (port 80) and printer transfer service (port 8081) allow sensitive operations without verified access controls. Never port-forward them or expose them through a public proxy. Change the default access point password. Printer credentials are stored in plaintext on the reader. See [Security notes](docs/SECURITY.md).
 
 ## Reading and writing tags
 
@@ -128,19 +72,6 @@ Use an expendable tag when first learning the write process. Writing incorrect d
 
 ![Read tag prompt shown on the TFT](images/tag-read.JPG)
 
-## Web firmware updates (OTA)
-
-> **IMPORTANT — FIRST-TIME OTA MIGRATION MAY ERASE LOCAL DATA:** Firmware v1.0.1 and earlier use **No OTA** partitions. The initial OTA-capable partition migration moves LittleFS to a different flash address/size to make room for two firmware slots. **Before flashing over USB, use Database Updater → Download Database to save `material_database.json`, and record your AP, Wi-Fi and printer settings.** The initial USB flash may leave the existing filesystem inaccessible or trigger formatting. After flashing, restore the database using **Select file / Update Database** or manually **Sync From Printer** (which may omit reader-only custom records). **The OTA `.bin` cannot perform this initial partition migration.** Full steps: [installation guide](docs/INSTALL.md#moving-an-existing-reader-to-web-firmware-updates).
-
-**Printer SSH credentials after OTA:** Precompiled GitHub Actions binaries do not contain your private printer root password. Enter it once under **Settings → Printer SSH Password** and save. It is stored in the reader’s LittleFS `/config.ini` and was confirmed to survive a subsequent OTA update, along with the local material database. A blank password field retains the saved password; the Settings page does not reveal it. If you previously compiled the password into the sketch, you must enter it again once after upgrading to an OTA-capable build. Credentials are stored as plaintext and the settings interface uses unauthenticated HTTP; use a trusted, isolated LAN only.
-
-
-On the **tested XIAO**, once the **dual-OTA partition layout** is installed over USB, **Settings → Firmware Updater** accepts the compatible **`CFS-RFID-XIAO-ESP32C6-OTA.bin`** application image from a successful GitHub Actions build or tagged release. On other ESP32-C6 or ESP32-S3 boards, build firmware for the specific board; **do not use the published XIAO OTA binary**. These *subsequent* OTA updates normally leave the separate LittleFS data partition untouched. Hardware tests confirmed successful OTA flashing/reboot, printer reconnection, custom-tag reading, database restoration by printer sync and password persistence across updates. The release workflow packages the **XIAO OTA binary**, XIAO Arduino sketch ZIP, separate **generic ESP32-C6** and **ESP32-S3 Super Mini / Zero source-only ZIPs**, XIAO wiring PDF, XIAO enclosure files and SHA-256 checksums.
-
-**USB recovery remains essential:** Web OTA cannot change the partition table, and there is no guaranteed automatic rollback. See the [OTA migration and upload instructions](docs/INSTALL.md#moving-an-existing-reader-to-web-firmware-updates).
-
-Firmware uploads are manual; there is no automatic download from GitHub. **The web update endpoint has no verified authentication or signed-image enforcement; keep the device on a trusted local network only.**
-
 ## Spoolman
 
 Open the spool icon beside Settings and enter your trusted Spoolman server URL. Test the connection and save the address. Opening Spoolman reconnects to the saved server. Leave standalone lookups off unless you want passive tag scans sent to that server with the browser closed.
@@ -152,6 +83,8 @@ Open the spool icon beside Settings and enter your trusted Spoolman server URL. 
 
 Spoolman is optional. The reader can still read and write tags without an inventory server.
 
+For a complete example, see [From Spoolman to a CFS tag](docs/INSTALL.md#from-spoolman-to-a-cfs-tag).
+
 ## Printer sync and push
 
 Open **Settings → Material Database**. Start by downloading the current reader and printer databases. Both downloads work in a new browser and leave both devices unchanged.
@@ -162,7 +95,33 @@ Open **Settings → Material Database**. Start by downloading the current reader
 | Send reader materials to the printer | Choose one material or the whole database, then **Review Push to Printer**. A whole-database merge preserves printer-only records. |
 | Recover the reader | Use **Database Updater → Select file → Update Database** with a saved JSON file. **Previous reader backup** is browser-specific. |
 
-Sync before editing existing materials and keep the same page open for the push. Review the changes while the printer is idle. Reboot is optional. See the [installation guide](docs/INSTALL.md) for safeguards and [v2.0.0 release notes](docs/v2.0.0.md) for upgrade advice.
+Sync before editing existing printer records and keep the same browser page open for the push. Review changes while the printer is idle. Reboot is optional. [Printer transfer instructions](docs/INSTALL.md#editing-and-verifying-a-printer-material)
+
+## Network and Access Point management
+
+In the web interface's network settings, select the AP mode that suits your installation:
+
+| Mode | Behaviour |
+| --- | --- |
+| Always enabled | Keep the device's setup Access Point available alongside configured Wi-Fi. |
+| Automatic | Start with AP available, disable it after 10 seconds of stable station connectivity, and restore it after 30 seconds of sustained connection loss. Requires configured Wi-Fi. |
+| Always disabled | Use station-only mode. The AP stays disabled even if Wi-Fi fails. |
+
+Enable Automatic mode only after configuring Wi-Fi. Keep USB access available for recovery if you disable the setup network.
+
+## Display and RFID recovery
+
+**Automatic display sleep:** Settings → Display offers 30 minutes (default), 1 hour, 3 hours or Never. The LCD controller sleeps while the reader and web interface remain active. Scanning a tag wakes the screen. On existing wiring the LED backlight remains powered, so a dimly illuminated black screen is normal. No wiring changes are required.
+
+If the web interface is reachable but tags are not detected, remove the tag and cancel any armed operation. Use **Reset RFID** in Settings, or the recovery button on the home page when a hardware fault is detected. This resets the reader without erasing Wi-Fi or printer settings.
+
+For hardware checks, connect over USB at **115200 baud** and enter `help`. See the [serial command reference](docs/INSTALL.md#serial-diagnostics).
+
+## Web firmware updates (OTA)
+
+Already using dual OTA? Back up the reader, open **Settings → Firmware Updater** and upload the application binary for your board. For the XIAO ESP32-C6, use `CFS-RFID-XIAO-ESP32C6-OTA.bin`. Keep power connected until the reader restarts. Verify the firmware version, network settings and material list afterwards.
+
+Updates are manual. Keep USB recovery available because automatic rollback is not guaranteed. If your printer password was compiled into a private build, enter it under **Settings → Printer SSH Password** and save. A blank field retains the stored password.
 
 ## 3D-printable enclosure
 
@@ -201,33 +160,11 @@ You can print the same case used for the **tested XIAO build**. The files are in
 - **[Wiring reference](docs/Wiring_Reference.pdf)** — tested XIAO board-to-board connections
 - **[Security notes](docs/SECURITY.md)** — credentials, network access and safe printer testing
 - **[Project origin and licensing](docs/UPSTREAM_AND_LICENSE.md)** — upstream credits and outstanding permissions
-- **[Firmware change history](docs/history/)** — earlier development notes
 
 ## Credits and licence status
 
-**ESP32-S3 support:** Thanks to [darklight72](https://github.com/darklight72) for [PR #6](https://github.com/gavrd7/CFS-RFID-ESP32/pull/6), including Super Mini / Zero hardware validation, GPIO wiring, printer-transfer and OTA testing. See the [ESP32-S3 guide](docs/ESP32_S3.md) for the contributor's test configuration.
-
-**Serial diagnostics and AP management (v1.4.0):** Thanks to [darklight72](https://github.com/darklight72) for the diagnostic suite, AP shutdown investigation and multi-board testing in [PR #12](https://github.com/gavrd7/CFS-RFID-ESP32/pull/12). The contribution was integrated with compatibility safeguards and configurable AP recovery in [PR #13](https://github.com/gavrd7/CFS-RFID-ESP32/pull/13), preserving the original commits and authorship.
+CFS RFID is based on [DnG-Crafts/K2-RFID](https://github.com/DnG-Crafts/K2-RFID). Thanks to [darklight72](https://github.com/darklight72) for [ESP32-S3 support](https://github.com/gavrd7/CFS-RFID-ESP32/pull/6), [serial diagnostics and access point testing](https://github.com/gavrd7/CFS-RFID-ESP32/pull/12) and multi-board validation.
 
 **Licensing:** [AGPL-3.0-only](LICENSE) applies **only to original contributions that this project's author owns** (including original documentation and enclosure designs). It does **not** cover inherited DnG-Crafts Arduino code, bundled third-party sources or Creality logos. See [LICENSE-SCOPE.md](LICENSE-SCOPE.md) for the exact boundaries and [upstream licensing notes](docs/UPSTREAM_AND_LICENSE.md) for outstanding permissions. **Do not assume the complete firmware is AGPL-licensed.**
 
 *This is a community hardware/firmware project, not an official Creality product.*
-
-
-## RFID recovery and troubleshooting
-
-If the web interface is reachable but tags are not detected, remove the tag and cancel any armed operation. Use **Reset RFID** in Settings, or the recovery button on the home page when a hardware fault is detected. This resets the reader without erasing Wi-Fi or printer settings.
-
-The firmware checks reader registers periodically. Hardware faults and repeated protocol failures share a maximum of three automatic resets, at least ten seconds apart. Protocol recovery waits for the reader to see the tag removed. A successful tag read or an explicit manual reset, starts a fresh budget. Passing register checks alone does not restart the budget or prove that a tag can be read. Normal tag absence and unsupported tag types are not hardware faults. Resets wait while the existing transfer indicator is active or a firmware upload is in progress. Direct printer database transfers remain independent of RFID recovery.
-
-Serial diagnostics: `rfid reset` and `rfid health`. Counters are since boot and include startup recovery.
-
-### Recovery validation checklist
-
-- Cold boot with and without a tag; verify passive and armed reads.
-- Present an unreadable tag, remove it, then present a known-good tag.
-- Verify failed armed writes are cancelled, never automatically replayed.
-- Disconnect the RFID module with power off, boot, and verify the home warning and bounded recovery attempts.
-- Power off before reconnecting the module; verify normal operation after boot.
-- Verify manual reset, serial diagnostics, Wi-Fi settings, display and printer transfer remain functional.
-- Compile all supported board profiles and validate OTA on the reference XIAO ESP32-C6 before release.
