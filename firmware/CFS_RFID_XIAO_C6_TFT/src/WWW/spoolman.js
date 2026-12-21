@@ -43,6 +43,52 @@ function navigate(to) {
 }
 for (const name of pages) el('Go'+name).onclick = () => navigate(name);
 
+// A Spoolman name is free text. Prefer explicit extra fields, then separate
+// product/finish and shade without relying on a vendor or colour dictionary.
+function productDetails(f) {
+  const raw=(f.name||'').trim(), material=(f.material||'').trim();
+  const brand=(f.vendor?.name||'').trim();
+  function extra(key) {
+    let value=f.extra?.[key];
+    if(typeof value!=='string') return '';
+    try { value=JSON.parse(value); } catch {} // Some servers supply plain text.
+    return typeof value==='string'?value.trim():'';
+  }
+  const explicit=extra('product_name');
+  const shade=extra('colour_name') || extra('color_name');
+  const codes=(f.multi_color_hexes || f.color_hex || '').split(',').map(x=>x.trim().replace(/^#/,''))
+    .filter(x=>/^[a-f0-9]{6}([a-f0-9]{2})?$/i.test(x)).map(x=>'#'+x.toUpperCase());
+  let name=raw;
+  if(brand && name.toLowerCase().startsWith(brand.toLowerCase()+' ')) name=name.slice(brand.length).trim();
+  let product=material, colour='';
+  const finish=/^(?:high[ -](?:speed|flow)|matte|silk|basic|plus|pro|hyper|glossy|[0-9]{2,3}[ad])(?=\s|$)/i;
+  const split=name.split(/\s+[-–—|]\s+/);
+  const pos=material?name.toLowerCase().indexOf(material.toLowerCase()):-1;
+  if(pos>=0 && (!pos || /[\s-]/.test(name[pos-1])) && !/[a-z0-9]/i.test(name.charAt(pos+material.length))){
+    const end=pos+material.length;
+    const suffix=name.slice(end).match(/^(?:\+|-(?:cf|gf)\d*)/i)?.[0] || '';
+    product=name.slice(0,end)+suffix;
+    let rest=name.slice(end+suffix.length).replace(/^[\s–—|-]+/,'');
+    const variant=rest.match(finish)?.[0];
+    if(variant) {
+      product+=' '+variant;
+      rest=rest.slice(variant.length).replace(/^[\s–—|-]+/,'');
+    }
+    colour=rest;
+  } else if(split.length>1) {
+    product=split.shift();
+    colour=split.join(' - ');
+  } else if(name && material && codes.length) {
+    const variant=name.match(finish)?.[0];
+    if(variant) product+=' '+variant;
+    colour=name.slice(variant?.length||0).trim();
+  } else if(name) product=name;
+  if(shade && name && !name.toLowerCase().includes(shade.toLowerCase())) product=name;
+  if(explicit) product=explicit;
+  if(shade) colour=shade;
+  else if(product.toLowerCase()===name.toLowerCase()) colour='';
+  return {product,colour,codes,display:[colour,...codes].filter(Boolean).join(' · ')};
+}
 function inspectFilament(f, origin='', initial=null) {
   selectedWeight=initial ?? f?.weight ?? null;
   el('Cfs').hidden=true;
@@ -53,7 +99,9 @@ function inspectFilament(f, origin='', initial=null) {
   el('Spec').hidden = !f;
   el('Import').hidden = el('UseRoll').hidden = !f || !profilesReady;
   const unit = (n,s) => n == null ? '' : n+' '+s;
-  const fields = f ? ['#'+f.id,f.vendor?.name,f.name,f.material,f.color_hex && '#'+f.color_hex,
+  const info=f && productDetails(f);
+  el('SourceName').textContent=f?.name || '—';
+  const fields = f ? ['#'+f.id,f.vendor?.name,info.product,f.material,info.display,
     unit(f.diameter,'mm'),unit(f.density,'g/cm³'),unit(f.weight,'g'),
     unit(f.settings_extruder_temp,'°C'),unit(f.settings_bed_temp,'°C')] : [];
   for (let i=0;i<10;i++) el('Spec'+i).textContent = fields[i] || '—';
@@ -385,11 +433,12 @@ function compatible(f,b) {
 function prepareCfs() {
   try {
     const f=selectedFilament;
-    const list=localRows().filter(r=>compatible(f,r.base));
+    const rows=localRows(),info=productDetails(f);
+    const list=rows.filter(r=>compatible(f,r.base));
     if (!list.length) throw Error('No compatible type and diameter. Review the material in Settings before preparing this tag.');
     const mapped=profiles.find(p=>p.server===api && p.id===f.id)?.source;
     const score=b=>b.id===mapped?100:(norm(b.brand)===norm(f.vendor?.name)?10:0)+
-      (norm(b.name)===norm(f.name)?5:0)+(['matte','silk','plus','hyper'].some(x=>norm(f.name).includes(x)&&norm(b.name).includes(x))?2:0);
+      (b.name.toLowerCase()===info.product.toLowerCase()?5:0)+(['matte','silk','plus','hyper'].some(x=>norm(f.name).includes(x)&&norm(b.name).includes(x))?2:0);
     list.sort((a,b)=>score(b.base)-score(a.base));
     el('CfsId').replaceChildren(new Option('Choose a material…',''));
     for (const {base:b} of list) el('CfsId').add(new Option('#'+b.id+' · '+b.brand+' · '+b.name+' ('+b.meterialType+')',b.id));
@@ -397,9 +446,11 @@ function prepareCfs() {
     el('CfsMode').value='use';
     el('CfsWeight').replaceChildren(new Option('Choose spool size…',''));
     for(const [name,g] of Object.entries(sizes)) el('CfsWeight').add(new Option(name,name,false,g===selectedWeight));
-    el('CfsColor').value=/^[0-9a-f]{6,8}$/i.test(f.color_hex)?'#'+f.color_hex.slice(0,6):'#000000';
+    el('CfsColor').value=info.codes[0]?.slice(0,7) || '#000000';
     el('CfsBrand').value=f.vendor?.name || '';
-    el('CfsName').value=f.name || '';
+    el('CfsName').value=info.product;
+    el('CfsShade').textContent=!info.codes.length?'No colour supplied. Check the tag colour.':info.codes.length>1?'Multiple colours. Select one for the tag.':info.colour;
+    el('CfsColor').oninput=()=>{el('CfsShade').textContent='';};
     el('CfsDensity').value=f.density ?? '';
     el('Cfs').hidden=false;
     previewTemplate();
@@ -478,6 +529,10 @@ action('Prepare',async()=>{
   const record=copy?cloneMaterial(list,source,{brand:val('CfsBrand'),name:val('CfsName'),
     density:Number(val('CfsDensity')),minTemp:Number(val('CfsMin')),maxTemp:Number(val('CfsMax'))}):source;
   const b=record.base;
+  if(copy && /^#[0-9a-f]{6}$/i.test(color)) {
+    const codes=productDetails(f).codes.map(code=>code.slice(0,7));
+    if(codes.length || color!=='#000000') b.colors=[...new Set([color.toUpperCase(),...(codes.length>1?codes:[])])];
+  }
   if (!confirm([copy?'Add a local material from #'+source.base.id+'?':'Use existing material?',
       '#'+b.id+' · '+b.brand+' · '+b.name+' · '+b.meterialType,weight+' · '+color,
       copy ? 'Saved on the reader only. Select this ID separately in Review Push to Printer.' : '',
@@ -929,8 +984,9 @@ function details(uid,row) {
   const hex = /^[0-9a-f]{6}([0-9a-f]{2})?$/i.test(f.color_hex) ? '#'+f.color_hex.slice(0,6) : '';
   const weight = row.remaining_weight;
   const full = row.initial_weight ?? f.weight;
+  const info=productDetails(f);
   const values = [uid,row.id ? (row.archived?'Archived #':'#')+row.id : 'Filament only',
-    f.vendor?.name,[f.name,'#'+f.id].filter(Boolean).join(' · '),f.material,hex,
+    f.vendor?.name,[info.product,'#'+f.id].filter(Boolean).join(' · '),f.material,info.display,
     weight == null ? '' : grams(weight)+' g',row.location];
   values.forEach((value,i)=>el('Value'+i).textContent = value ?? '');
   el('Chip').hidden = !hex;

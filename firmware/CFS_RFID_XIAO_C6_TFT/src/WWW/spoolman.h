@@ -105,7 +105,8 @@ R"SM(
       <table id="smSpec" hidden>
         <tr><td>Filament ID</td><td id="smSpec0"></td></tr>
         <tr><td>Manufacturer</td><td id="smSpec1"></td></tr>
-        <tr><td>Product</td><td id="smSpec2"></td></tr>
+        <tr><td>Spoolman name</td><td id="smSourceName"></td></tr>
+        <tr><td>Suggested product</td><td id="smSpec2"></td></tr>
         <tr><td>Material</td><td id="smSpec3"></td></tr>
         <tr><td>Colour</td><td id="smSpec4"></td></tr>
         <tr><td>Diameter</td><td id="smSpec5"></td></tr>
@@ -121,15 +122,15 @@ R"SM(
         <button class="btn" id="smMake" hidden>Prepare CFS tag</button>
       </div>
       <section id="smCfs" hidden>
-        <p class="mv-intro">Choose an existing reader material or copy a compatible template. Saving a new material changes the local database. Printer sync is separate.</p>
+        <p class="mv-intro">Choose a compatible material or template. Check the suggested product and colour before saving. Saving a new material changes the local database. Printer sync is separate.</p>
         <table class="smForm">
           <tr><td>Material</td><td><select id="smCfsMode" aria-label="Material action"><option value="use">Use existing material</option><option value="copy">Create from template</option></select></td></tr>
           <tr><td>Local record</td><td><select id="smCfsId" aria-label="Local material or template"></select></td></tr>
           <tr><td>Spool size</td><td><select id="smCfsWeight" aria-label="Spool size"></select></td></tr>
-          <tr><td>Tag colour</td><td><input type="color" id="smCfsColor" aria-label="Tag colour"></td></tr>
+          <tr><td>Tag colour</td><td><span id="smCfsShade"></span><input type="color" id="smCfsColor" aria-label="Tag colour"></td></tr>
           <tbody id="smNewFields" hidden>
             <tr><td><label for="smCfsBrand">Brand</label></td><td><input type="text" id="smCfsBrand" maxlength="64"></td></tr>
-            <tr><td><label for="smCfsName">Product name</label></td><td><input type="text" id="smCfsName" maxlength="64"></td></tr>
+            <tr><td><label for="smCfsName">CFS product name</label></td><td><input type="text" id="smCfsName" maxlength="64"></td></tr>
             <tr><td><label for="smCfsDensity">Density (g/cm³)</label></td><td><input type="text" id="smCfsDensity" maxlength="64"></td></tr>
             <tr><td><label for="smCfsMin">Min nozzle (°C)</label></td><td><input type="text" id="smCfsMin" maxlength="64"></td></tr>
             <tr><td><label for="smCfsMax">Max nozzle (°C)</label></td><td><input type="text" id="smCfsMax" maxlength="64"></td></tr>
@@ -178,7 +179,7 @@ R"SM(
         <tr><td><label for="smSource">Local material</label></td><td><select id="smSource"></select></td></tr>
         <tr><td><label for="smBrand">Manufacturer</label></td><td><input type="text" id="smBrand" maxlength="64"></td></tr>
         <tr><td><label for="smVendor">Spoolman vendor ID</label></td><td><div class="smInline"><input type="text" id="smVendor" readonly placeholder="Select manufacturer"><button type="button" class="btn" id="smChooseVendor">Find vendor</button></div><select hidden aria-label="Vendor matches" id="smVendors"></select></td></tr>
-        <tr><td><label for="smName">Product name</label></td><td><input type="text" id="smName" maxlength="64"></td></tr>
+        <tr><td><label for="smName">Spoolman name</label></td><td><input type="text" id="smName" maxlength="64"></td></tr>
         <tr><td><label for="smMaterial">Exact material</label></td><td><input type="text" id="smMaterial" maxlength="64"></td></tr>
         <tr><td><label for="smHex">Colour (hex)</label></td><td><div class="smColourRow"><input aria-label="Colour picker" type="color" id="smPicker"><input type="text" id="smHex" placeholder="RRGGBB or RRGGBBAA" maxlength="9"></div><label>Opacity <input id="smOpacity" type="range" min="0" max="255" value="255"><span id="smAlpha">100%</span></label></td></tr>
         <tr><td><label for="smDiameter">Diameter (mm)</label></td><td><input type="text" id="smDiameter" maxlength="64"></td></tr>

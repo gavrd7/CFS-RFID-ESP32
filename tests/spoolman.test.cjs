@@ -464,3 +464,52 @@ test('local material save failure opens a dialog without moving the editor',asyn
   assert.equal(dialog.scrollTop,940);
   assert.equal(get('Prepare').disabled,false);
 });
+test('product and shade suggestions work across brands, materials and free-text colours',()=>{
+  const c=setup();
+  for(const [brand,material,name,product,colour] of [
+    ['Prusament','PETG','Mango Yellow','PETG','Mango Yellow'],
+    ['Another','PCTG','Aurora 742','PCTG','Aurora 742'],
+    ['ELEGOO','PLA','Matte Navy Blue','PLA Matte','Navy Blue'],
+    ['Geeetech','PLA','Geeetech PLA Silk - Silver','PLA Silk','Silver'],
+    ['Eryone','TPU','TPU 95A','TPU 95A',''],
+    ['Sunlu','PETG','High Speed Matte PETG - Yellow','High Speed Matte PETG','Yellow'],
+    ['Other','PLA','PLA+ White','PLA+','White'],
+    ['Other','PA','Pastel Dream','PA','Pastel Dream'],
+    ['Other','PA-GF','PA-GF Moss','PA-GF','Moss']
+  ]){
+    const info=c.productDetails({vendor:{name:brand},name,material,color_hex:'123456'});
+    assert.equal(info.product,product,name);
+    assert.equal(info.colour,colour,name);
+  }
+  const explicit=c.productDetails({name:'Special',material:'PLA',extra:{product_name:'"Studio PLA"',color_name:'"Moon"'}});
+  assert.equal(explicit.product,'Studio PLA');
+  assert.equal(explicit.colour,'Moon');
+});
+test('Prusament import separates the CFS product, shade and RGB while preserving the Spoolman name',async()=>{
+  const c=setup(),get=id=>c.document.getElementById('sm'+id);
+  const f={id:27,vendor:{name:'Prusament'},name:'Mango Yellow',material:'PETG',color_hex:'F2B706',diameter:1.75,density:1.27,weight:1000};
+  const source={base:{id:'00003',brand:'Generic',name:'Generic PETG',meterialType:'PETG',diameter:'1.75',minTemp:220,maxTemp:270,colors:['#ffffff']},kvParam:{filament_vendor:'Generic'}};
+  c.jsonDb=JSON.stringify({result:{list:[source]}});
+  c.Option=function(){};
+  for(const id of ['CfsId','CfsWeight'])Object.assign(get(id),{replaceChildren(){},add(){}});
+  get('Cfs').scrollIntoView=()=>{};
+  c.inspectFilament(f);
+  assert.equal(get('SourceName').textContent,'Mango Yellow');
+  assert.equal(get('Spec2').textContent,'PETG');
+  assert.equal(get('Spec4').textContent,'Mango Yellow · #F2B706');
+  c.prepareCfs();
+  get('CfsId').value='00003';get('CfsMode').value='copy';get('CfsWeight').value='1 KG';
+  c.previewTemplate();
+  c.confirm=()=>true;
+  let saved;
+  c.saveNewMaterial=async r=>{saved=r;};
+  c.change_types=()=>{};get('Dialog').close=()=>{};
+  c.fetch=async()=>({ok:true,text:async()=>'OK'});
+  await get('Prepare').onclick();
+  assert.equal(saved.base.name,'PETG');
+  assert.equal(saved.base.brand,'Prusament');
+  assert.equal(saved.base.colors[0],'#F2B706');
+  assert.equal(saved.base.density,1.27);
+  assert.equal(c.document.getElementById('materialColor').value.toUpperCase(),'#F2B706');
+  assert.equal(f.name,'Mango Yellow');
+});
