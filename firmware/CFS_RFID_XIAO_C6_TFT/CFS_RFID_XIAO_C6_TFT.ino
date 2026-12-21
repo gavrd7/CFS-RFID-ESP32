@@ -59,6 +59,7 @@ MFRC522::MIFARE_Key key;
 MFRC522::MIFARE_Key ekey;
 #include "src/spoolman_client.h"
 #include "src/WWW/spoolman_js.h"
+#include "src/WWW/reader_css.h"
 WebServer webServer(80);
 AES aes;
 File upFile;
@@ -1508,6 +1509,11 @@ void setup()
 
   webServer.on("/config", HTTP_GET, handleConfig);
   Spoolman::install(webServer, scanUid, smScanId);
+  webServer.on("/reader.css", HTTP_GET, []() {
+    webServer.sendHeader("Content-Encoding","gzip");
+    webServer.sendHeader("Cache-Control","no-store");
+    webServer.send_P(200, "text/css; charset=utf-8", reinterpret_cast<const char *>(readerCSS), sizeof(readerCSS));
+  });
   webServer.on("/spoolman.js", HTTP_GET, []() {
     webServer.sendHeader("Content-Encoding","gzip");
     webServer.sendHeader("Cache-Control","no-store");

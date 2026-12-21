@@ -1,0 +1,584 @@
+/*! Google Material Symbols Outlined, Contactless (Apache-2.0). Recoloured, cropped and backed in white.
+       https://github.com/google/material-design-icons/blob/master/symbols/web/contactless/materialsymbolsoutlined/contactless_24px.svg
+
+                                 Apache License
+                           Version 2.0, January 2004
+                        http://www.apache.org/licenses/
+
+   TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION
+
+   1. Definitions.
+
+      "License" shall mean the terms and conditions for use, reproduction,
+      and distribution as defined by Sections 1 through 9 of this document.
+
+      "Licensor" shall mean the copyright owner or entity authorized by
+      the copyright owner that is granting the License.
+
+      "Legal Entity" shall mean the union of the acting entity and all
+      other entities that control, are controlled by, or are under common
+      control with that entity. For the purposes of this definition,
+      "control" means (i) the power, direct or indirect, to cause the
+      direction or management of such entity, whether by contract or
+      otherwise, or (ii) ownership of fifty percent (50%) or more of the
+      outstanding shares, or (iii) beneficial ownership of such entity.
+
+      "You" (or "Your") shall mean an individual or Legal Entity
+      exercising permissions granted by this License.
+
+      "Source" form shall mean the preferred form for making modifications,
+      including but not limited to software source code, documentation
+      source, and configuration files.
+
+      "Object" form shall mean any form resulting from mechanical
+      transformation or translation of a Source form, including but
+      not limited to compiled object code, generated documentation,
+      and conversions to other media types.
+
+      "Work" shall mean the work of authorship, whether in Source or
+      Object form, made available under the License, as indicated by a
+      copyright notice that is included in or attached to the work
+      (an example is provided in the Appendix below).
+
+      "Derivative Works" shall mean any work, whether in Source or Object
+      form, that is based on (or derived from) the Work and for which the
+      editorial revisions, annotations, elaborations, or other modifications
+      represent, as a whole, an original work of authorship. For the purposes
+      of this License, Derivative Works shall not include works that remain
+      separable from, or merely link (or bind by name) to the interfaces of,
+      the Work and Derivative Works thereof.
+
+      "Contribution" shall mean any work of authorship, including
+      the original version of the Work and any modifications or additions
+      to that Work or Derivative Works thereof, that is intentionally
+      submitted to Licensor for inclusion in the Work by the copyright owner
+      or by an individual or Legal Entity authorized to submit on behalf of
+      the copyright owner. For the purposes of this definition, "submitted"
+      means any form of electronic, verbal, or written communication sent
+      to the Licensor or its representatives, including but not limited to
+      communication on electronic mailing lists, source code control systems,
+      and issue tracking systems that are managed by, or on behalf of, the
+      Licensor for the purpose of discussing and improving the Work, but
+      excluding communication that is conspicuously marked or otherwise
+      designated in writing by the copyright owner as "Not a Contribution."
+
+      "Contributor" shall mean Licensor and any individual or Legal Entity
+      on behalf of whom a Contribution has been received by Licensor and
+      subsequently incorporated within the Work.
+
+   2. Grant of Copyright License. Subject to the terms and conditions of
+      this License, each Contributor hereby grants to You a perpetual,
+      worldwide, non-exclusive, no-charge, royalty-free, irrevocable
+      copyright license to reproduce, prepare Derivative Works of,
+      publicly display, publicly perform, sublicense, and distribute the
+      Work and such Derivative Works in Source or Object form.
+
+   3. Grant of Patent License. Subject to the terms and conditions of
+      this License, each Contributor hereby grants to You a perpetual,
+      worldwide, non-exclusive, no-charge, royalty-free, irrevocable
+      (except as stated in this section) patent license to make, have made,
+      use, offer to sell, sell, import, and otherwise transfer the Work,
+      where such license applies only to those patent claims licensable
+      by such Contributor that are necessarily infringed by their
+      Contribution(s) alone or by combination of their Contribution(s)
+      with the Work to which such Contribution(s) was submitted. If You
+      institute patent litigation against any entity (including a
+      cross-claim or counterclaim in a lawsuit) alleging that the Work
+      or a Contribution incorporated within the Work constitutes direct
+      or contributory patent infringement, then any patent licenses
+      granted to You under this License for that Work shall terminate
+      as of the date such litigation is filed.
+
+   4. Redistribution. You may reproduce and distribute copies of the
+      Work or Derivative Works thereof in any medium, with or without
+      modifications, and in Source or Object form, provided that You
+      meet the following conditions:
+
+      (a) You must give any other recipients of the Work or
+          Derivative Works a copy of this License; and
+
+      (b) You must cause any modified files to carry prominent notices
+          stating that You changed the files; and
+
+      (c) You must retain, in the Source form of any Derivative Works
+          that You distribute, all copyright, patent, trademark, and
+          attribution notices from the Source form of the Work,
+          excluding those notices that do not pertain to any part of
+          the Derivative Works; and
+
+      (d) If the Work includes a "NOTICE" text file as part of its
+          distribution, then any Derivative Works that You distribute must
+          include a readable copy of the attribution notices contained
+          within such NOTICE file, excluding those notices that do not
+          pertain to any part of the Derivative Works, in at least one
+          of the following places: within a NOTICE text file distributed
+          as part of the Derivative Works; within the Source form or
+          documentation, if provided along with the Derivative Works; or,
+          within a display generated by the Derivative Works, if and
+          wherever such third-party notices normally appear. The contents
+          of the NOTICE file are for informational purposes only and
+          do not modify the License. You may add Your own attribution
+          notices within Derivative Works that You distribute, alongside
+          or as an addendum to the NOTICE text from the Work, provided
+          that such additional attribution notices cannot be construed
+          as modifying the License.
+
+      You may add Your own copyright statement to Your modifications and
+      may provide additional or different license terms and conditions
+      for use, reproduction, or distribution of Your modifications, or
+      for any such Derivative Works as a whole, provided Your use,
+      reproduction, and distribution of the Work otherwise complies with
+      the conditions stated in this License.
+
+   5. Submission of Contributions. Unless You explicitly state otherwise,
+      any Contribution intentionally submitted for inclusion in the Work
+      by You to the Licensor shall be under the terms and conditions of
+      this License, without any additional terms or conditions.
+      Notwithstanding the above, nothing herein shall supersede or modify
+      the terms of any separate license agreement you may have executed
+      with Licensor regarding such Contributions.
+
+   6. Trademarks. This License does not grant permission to use the trade
+      names, trademarks, service marks, or product names of the Licensor,
+      except as required for reasonable and customary use in describing the
+      origin of the Work and reproducing the content of the NOTICE file.
+
+   7. Disclaimer of Warranty. Unless required by applicable law or
+      agreed to in writing, Licensor provides the Work (and each
+      Contributor provides its Contributions) on an "AS IS" BASIS,
+      WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or
+      implied, including, without limitation, any warranties or conditions
+      of TITLE, NON-INFRINGEMENT, MERCHANTABILITY, or FITNESS FOR A
+      PARTICULAR PURPOSE. You are solely responsible for determining the
+      appropriateness of using or redistributing the Work and assume any
+      risks associated with Your exercise of permissions under this License.
+
+   8. Limitation of Liability. In no event and under no legal theory,
+      whether in tort (including negligence), contract, or otherwise,
+      unless required by applicable law (such as deliberate and grossly
+      negligent acts) or agreed to in writing, shall any Contributor be
+      liable to You for damages, including any direct, indirect, special,
+      incidental, or consequential damages of any character arising as a
+      result of this License or out of the use or inability to use the
+      Work (including but not limited to damages for loss of goodwill,
+      work stoppage, computer failure or malfunction, or any and all
+      other commercial damages or losses), even if such Contributor
+      has been advised of the possibility of such damages.
+
+   9. Accepting Warranty or Additional Liability. While redistributing
+      the Work or Derivative Works thereof, You may choose to offer,
+      and charge a fee for, acceptance of support, warranty, indemnity,
+      or other liability obligations and/or rights consistent with this
+      License. However, in accepting such obligations, You may act only
+      on Your own behalf and on Your sole responsibility, not on behalf
+      of any other Contributor, and only if You agree to indemnify,
+      defend, and hold each Contributor harmless for any liability
+      incurred by, or claims asserted against, such Contributor by reason
+      of your accepting any such warranty or additional liability.
+
+   END OF TERMS AND CONDITIONS
+
+   APPENDIX: How to apply the Apache License to your work.
+
+      To apply the Apache License to your work, attach the following
+      boilerplate notice, with the fields enclosed by brackets "[]"
+      replaced with your own identifying information. (Don't include
+      the brackets!)  The text should be enclosed in the appropriate
+      comment syntax for the file format. We also recommend that a
+      file or class name and description of purpose be included on the
+      same "printed page" as the copyright notice for easier
+      identification within third-party archives.
+
+   Copyright [yyyy] [name of copyright owner]
+
+   Licensed under the Apache License, Version 2.0 (the "License");
+   you may not use this file except in compliance with the License.
+   You may obtain a copy of the License at
+
+       http://www.apache.org/licenses/LICENSE-2.0
+
+   Unless required by applicable law or agreed to in writing, software
+   distributed under the License is distributed on an "AS IS" BASIS,
+   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+   See the License for the specific language governing permissions and
+   limitations under the License.
+*/
+
+    .btn {
+      background-color: #0047AB;
+      border: none;
+      color: #FFFFFF;
+      padding: 16px 30px 16px 30px;
+      font-size: 16px;
+      cursor: pointer;
+      font-weight: bold;
+      margin: 10px;
+      border-radius: 30px;
+    }
+
+    .btn:hover {
+      background-color: #1976D2;
+    }
+
+    svg {
+      fill: #0047AB;
+      background-color: #E0E0E0;
+      border: none;
+      cursor: pointer;
+    }
+
+    svg:hover {
+      fill: #1976D2;
+      background-color: #E0E0E0;
+    }
+
+    body {
+      font-family: arial, sans-serif;
+      background-color: #E0E0E0;
+      margin: 0;
+    }
+
+    label {
+      color: #000000;
+      font-size: 18px;
+      font-weight: bold;
+      font-family: arial, sans-serif;
+    }
+
+    .main {
+      padding: 0;
+      position: absolute;
+      top: 0;
+      right: 0;
+      bottom: 0;
+      left: 0;
+      background-color: #E0E0E0;
+      font-size: 16px;
+      font-weight: bold;
+      color: #000000;
+      font-family: arial, sans-serif;
+    }
+
+    input[type="color"] {
+      border: 1px solid #000000;
+      background-color: #ffffff;
+      width: 140px;
+      height: 40px;
+      margin: 10px;
+      cursor: pointer;
+    }
+
+    table {
+      font-family: arial, sans-serif;
+      border-collapse: collapse;
+    }
+
+    select {
+      height: 40px;
+      width: 140px;
+      padding: 10px;
+      font-size: 16px;
+      margin: 10px;
+      cursor: pointer;
+    }
+
+    .msg {
+      color: #000000;
+      font-size: 16px;
+      font-weight: bold;
+      text-shadow: none;
+    }
+
+    .errormsg {
+      color: #ff0000;
+      font-size: 16px;
+      font-weight: bold;
+      text-shadow: none;
+    }
+
+    dialog {
+      padding: 0 !important;
+      border: none;
+      margin: 0;
+      min-width: 100%;
+      min-height: 100%;
+      max-width: 100%;
+      max-height: 100%;
+      background-color: #E0E0E0;
+    }
+
+    td {
+      border: none;
+      text-align: left;
+      padding: 8px;
+    }
+
+    th {
+      border: none;
+      color: white;
+      background-color: #154c79;
+      text-align: center;
+      padding: 8px;
+    }
+
+    input[type="text"] {
+      padding: 10px;
+      font-size: 16px;
+      margin: 2px;
+      border: 1px solid #000000;
+      cursor: pointer;
+    }
+
+    input[type="text"]:invalid {
+      border: 1px solid red;
+    }
+
+    input[type="text"]:invalid:focus {
+      background-color: rgba(255, 0, 0, 0.486);
+      background-blend-mode: overlay;
+    }
+
+    progress {
+      border-radius: 6px;
+      width: 200px;
+      height: 16px;
+      overflow: hidden;
+    }
+
+    progress::-webkit-progress-bar {
+      background-color: #ffffff;
+      border-radius: 6px;
+    }
+
+    progress::-webkit-progress-value {
+      background-color: #3498db;
+      border-bottom-left-radius: 6px;
+      border-top-left-radius: 6px;
+      float: left;
+    }
+
+    #loader {
+      z-index: 1;
+      width: 50px;
+      height: 50px;
+      margin: 0 0 0 0;
+      border: 6px solid #f3f3f3;
+      border-radius: 50%;
+      border-top: 6px solid #3498db;
+      width: 50px;
+      height: 50px;
+      -webkit-animation: spin 2s linear infinite;
+      animation: spin 2s linear infinite;
+    }
+
+    @-webkit-keyframes spin {
+      0% {
+        -webkit-transform: rotate(0deg);
+      }
+
+      100% {
+        -webkit-transform: rotate(360deg);
+      }
+    }
+
+    @keyframes spin {
+      0% {
+        transform: rotate(0deg);
+      }
+
+      100% {
+        transform: rotate(360deg);
+      }
+    }
+
+    /* v0.2 visual refresh: original HTML IDs, events, and script preserved */
+    :root { color-scheme:dark; --bg:#0b111b;--panel:#162232;--panel2:#1e2e42;--border:#304358;--ink:#edf5ff;--muted:#acc1d6;--accent:#389bfa;--success:#63daa8; }
+    * { box-sizing:border-box; }
+    html { min-height:100%; background:var(--bg); }
+    body { margin:0; min-height:100vh; font-family:system-ui,-apple-system,Segoe UI,sans-serif; background:radial-gradient(ellipse at 50% -25%,#213f63 0,transparent 62%),var(--bg); color:var(--ink); }
+    .main { position:static; width:min(100%,900px); min-height:0; margin:0 auto; padding:28px 20px 44px; background:transparent; color:var(--ink); font:inherit; text-align:left; }
+    body > center > .main { min-height:100vh; }
+    .mv-head { width:100%; max-width:740px; margin:0 auto 22px; display:flex; justify-content:space-between; align-items:center; gap:12px; text-align:left; }
+    .mv-head-title { display:flex; gap:12px; align-items:center; }
+    .mv-logo { width:46px; height:46px; display:grid; place-items:center; border-radius:14px; background:#234970; color:#c8e5ff; font-size:24px; }
+    .mv-head strong { display:block; font-size:22px; letter-spacing:-.045em; line-height:1.2; }
+    .mv-sub { color:var(--muted); font-size:13px; font-weight:500; }
+    .mv-pill { display:inline-flex; padding:7px 11px; border:1px solid #3e5c75; background:#1b3445; color:#a4e1c5; border-radius:20px; font-size:12px; white-space:nowrap; }
+    .mv-intro { max-width:740px; margin:0 auto 14px; font-size:13px; color:var(--muted); text-align:left; }
+    body > center > .main > table { width:100%; max-width:740px; margin:0 auto; background:var(--panel); border:1px solid var(--border); border-radius:18px; border-collapse:separate; border-spacing:0; padding:10px 16px 20px; box-shadow:0 16px 45px #0004; }
+    body > center > .main > table tr:first-child td { padding:6px 10px; }
+    body > center > .main > table tr:nth-child(2) { display:none; }
+    body > center > .main > table tr:not(:first-child):not(:nth-child(2)) { border-bottom:1px solid var(--border); }
+    td { border:none; padding:10px; color:var(--ink); vertical-align:middle; }
+    th { background:#254b72; border:none; color:var(--ink); padding:11px; }
+    body > center > .main > table td:first-child { width:42%; }
+    b,label { color:var(--ink); font-size:14px; font-weight:600; font-family:inherit; }
+    select,input[type='text'],input[type='password'],input[type='number'] { background:var(--panel2); color:var(--ink); border:1px solid #45617a; border-radius:10px; font-size:15px; padding:10px 12px; min-height:43px; max-width:100%; }
+    select { width:100%; min-width:0; margin:0; height:auto; }
+    input[type='text'] { margin:0; }
+    input[type='color'] { width:100%; height:46px; margin:0; padding:3px; border:1px solid #45617a; border-radius:10px; background:var(--panel2); }
+    select:focus-visible,input:focus-visible,.btn:focus-visible,svg:focus-visible { outline:2px solid #8ccbff;outline-offset:3px; }
+    .btn { background:#277fd0; border:1px solid #4ca2eb; color:white; padding:12px 19px; border-radius:11px; font:600 14px system-ui,sans-serif; margin:5px; cursor:pointer; box-shadow:none; }
+    .btn:hover { background:#398fe0; }
+    svg { fill:#b8dcfc; background:#223750; padding:6px; border-radius:10px; box-sizing:content-box; cursor:pointer; }
+    svg:hover { fill:#fff; background:#2e5f90; }
+    #message { max-width:740px; margin:12px auto 0; padding:12px 15px; background:#1b2b3c; border:1px solid var(--border); border-radius:12px; text-align:center; }
+    .msg { color:#c3e8ff; } .errormsg { color:#ff989d; }
+    dialog { position:fixed; inset:0; width:100%; height:100%; max-width:none;max-height:none; background:var(--bg); overflow-y:auto; border:none; padding:0!important; color:var(--ink); }
+    dialog::backdrop { background:#03070de8; }
+    dialog .main { min-height:0; padding:24px 18px 55px; }
+    dialog table { background:var(--panel); border:1px solid var(--border); border-collapse:separate; border-spacing:0; max-width:100%; width:min(100%,740px); margin:10px auto; border-radius:14px; overflow:hidden; }
+    dialog td { padding:10px 12px; overflow-wrap:anywhere; }
+    dialog select { max-width:350px; }
+    dialog .btn { white-space:normal; }
+    dialog input[type='checkbox'] { accent-color:#3d9ef3; width:18px;height:18px;vertical-align:middle; }
+    #mmListView,#mmEditView { margin:0 auto;max-width:800px; text-align:center; }
+    /* #mmList remains a table; overflow is handled by .mv-table-scroll. */
+    #mmMessage { padding:12px;color:#b7e1ff; }
+    #param { width:min(100%,760px); }
+    progress { max-width:100%; }
+    @media(max-width:600px) {
+      .main { padding:18px 10px 28px; }
+      .mv-head { padding:0 6px; }
+      .mv-head strong { font-size:19px; }
+      .mv-pill { font-size:11px; }
+      body > center > .main > table { padding:8px; }
+      body > center > .main > table td { padding:9px 5px; }
+      body > center > .main > table td:first-child { width:40%; }
+      b,label { font-size:13px; }
+      .btn { padding:11px 13px;margin:4px; }
+      dialog td { padding:9px 7px; }
+      dialog input[type='text'] { width:100%; }
+    }
+
+
+    /* v0.2.1 layout corrections. No application logic or API changes. */
+    .mv-head { max-width:860px; }
+    .mv-head-title { min-width:0; }
+    .mv-logo { width:142px;min-width:142px;height:54px;padding:6px 10px;display:flex;justify-content:center;align-items:center;background:#f5f9fc;border-radius:12px;overflow:hidden; }
+    .mv-logo img { display:block;width:100%;max-height:46px;object-fit:contain; }
+    .mv-logo-fallback { color:#17406a;font-size:18px;font-weight:900;letter-spacing:.03em; }
+    .mv-intro { max-width:860px; }
+    body > center > .main > table, #message { max-width:860px; }
+    .mv-action-row { width:100%;display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:10px;margin:12px auto; }
+    .mv-action-row .btn { margin:0; }
+    .mv-reboot-row { margin:16px auto 4px; }
+    #mmListView, #mmEditView { width:100%;max-width:1100px; }
+    #mDialog .main { width:min(100%,1160px); }
+    #mDialog #mmListView > table { width:100%;max-width:none; }
+    .mv-table-scroll { width:100%;overflow-x:auto;border-radius:14px;border:1px solid var(--border);margin:14px auto; }
+    #mmList { display:table;width:100%;min-width:575px;max-width:none;margin:0;border:none;border-collapse:collapse;border-spacing:0;background:var(--panel);table-layout:auto;text-align:left; }
+    #mmList th { text-align:left; padding:14px 16px;white-space:nowrap;background:#244969; }
+    #mmList td { padding:10px 16px;border-top:1px solid #2b3b4f;vertical-align:middle;word-break:normal;overflow-wrap:normal; }
+    #mmList tr:nth-child(even) td { background:rgba(255,255,255,.025); }
+    #mmList tr:hover td { background:rgba(65,145,219,.1); }
+    #mmList td:nth-child(1) { width:18%; }
+    #mmList td:nth-child(2) { width:38%; }
+    #mmList td:nth-child(3) { width:16%; }
+    #mmList td:nth-child(4),#mmList td:nth-child(5) { width:14%;text-align:center; }
+    #mmList .btn { margin:2px;padding:9px 14px;min-width:68px; }
+    #mmList td:last-child .btn { background:#3b485e;border-color:#54647b; }
+    #mmList td:last-child .btn:hover { background:#58647a; }
+    #mDialog #mmTemplatePick { width:min(100%,440px);max-width:440px; }
+    dialog .main > table { max-width:900px; }
+    @media(max-width:650px) {
+       .mv-head { flex-wrap:wrap;gap:10px; }
+       .mv-logo { width:112px;min-width:112px;height:46px; }
+       .mv-logo-fallback { font-size:14px; }
+       .mv-head strong { font-size:19px; }
+       .mv-action-row { gap:7px; }
+       .mv-action-row .btn { flex:0 1 auto; }
+       #mmList th,#mmList td { padding:9px 10px; }
+       #mmList .btn { padding:8px 10px;min-width:57px; }
+    }
+    /* Settings dialog: consistent two-column alignment, centered and responsive. */
+    #cDialog .main > table {
+      width:min(100%,820px);
+      table-layout:fixed;
+      margin:10px auto 18px;
+    }
+    #cDialog tr > td:first-child {
+      width:37%;
+      box-sizing:border-box;
+      text-align:right;
+      padding:12px 16px;
+      vertical-align:middle;
+    }
+    #cDialog tr > td:nth-child(2) {
+      width:63%;
+      box-sizing:border-box;
+      text-align:left;
+      padding:12px 16px;
+      vertical-align:middle;
+    }
+    #cDialog tr > td:nth-child(2) input[type="text"],
+    #cDialog tr > td:nth-child(2) input[type="password"] {
+      display:block;
+      width:100%;
+      max-width:360px;
+      min-width:0;
+      box-sizing:border-box;
+      margin:0;
+    }
+    #cDialog tr > td:nth-child(2) small {
+      display:block;
+      width:100%;
+      max-width:360px;
+      box-sizing:border-box;
+      margin-top:8px;
+      line-height:1.5;
+      overflow-wrap:anywhere;
+    }
+    #cDialog tr.mv-control-top > td:first-child {
+      vertical-align:top;
+    }
+    #cDialog tr.mv-control-top > td:first-child .mv-control-label {
+      display:flex;
+      align-items:center;
+      justify-content:flex-end;
+      min-height:44px;
+      font:inherit;
+    }
+    #cDialog tr.mv-control-top > td:nth-child(2) {
+      vertical-align:top;
+    }
+    #cDialog tr.mv-control-top > td:nth-child(2) > select,
+    #cDialog tr.mv-control-top > td:nth-child(2) > #rfidResetButton {
+      margin:0;
+      min-height:44px;
+      box-sizing:border-box;
+    }
+    @media (max-width:600px) {
+      #cDialog tr.mv-control-top > td:first-child .mv-control-label {
+        min-height:0;
+        justify-content:flex-start;
+      }
+    }
+    #cDialog .mv-settings-actions { justify-content:center;margin:20px auto 10px; }
+    @media (max-width:600px) {
+      #cDialog .main > table { table-layout:auto; }
+      #cDialog tr:not(:first-child) > td {
+        display:block;
+        width:100%;
+        text-align:left;
+        padding:8px 15px;
+        box-sizing:border-box;
+      }
+      #cDialog tr:not(:first-child) > td:first-child {
+        padding-bottom:3px;
+        font-weight:600;
+      }
+      #cDialog tr:not(:first-child) > td:nth-child(2) {
+        padding-top:3px;
+        padding-bottom:14px;
+      }
+      #cDialog tr > td:nth-child(2) input[type="text"],
+      #cDialog tr > td:nth-child(2) input[type="password"],
+      #cDialog tr > td:nth-child(2) small { max-width:none; }
+    }
+    .mv-tools { display:flex; justify-content:flex-end; align-items:center; gap:10px; }
+    .mv-tools button { display:grid; place-items:center; width:44px; height:44px; flex:none; padding:0; margin:0; border:0; border-radius:10px; background:#223750; cursor:pointer; }
+    .mv-tools button:hover { background:#2e5f90; }
+    .mv-tools button:focus-visible { outline:2px solid #8ccbff; outline-offset:3px; }
+    .mv-tools svg { display:block; width:32px; height:32px; padding:0; background:transparent; }
+    #smOpen svg { width:36px; height:36px; }
