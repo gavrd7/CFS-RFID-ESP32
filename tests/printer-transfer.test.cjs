@@ -80,3 +80,14 @@ test('reject malformed database, duplicate IDs and inconsistent counts',()=>{
   d.result.count++;assert.throws(()=>c.checkedDb(serialize(d)));
   d.result.list.push(d.result.list[0]);assert.throws(()=>c.checkedDb(serialize(d)));
 });
+test('staged reader database is compressed and round-trips losslessly',async()=>{
+  const c=vm.createContext({Blob,FormData,Response,CompressionStream});
+  vm.runInContext(code,c);
+  const data=serialize(fixture());
+  const file=(await c.readerDbForm(data)).get('file');
+  assert.equal(file.name,'material_database.json.gz');
+  assert.ok(file.size<data.length);
+  assert.equal(require('node:zlib').gunzipSync(await file.arrayBuffer()).toString(),data);
+  c.CompressionStream=undefined;
+  assert.equal(await (await c.readerDbForm(data)).get('file').text(),data);
+});

@@ -366,7 +366,7 @@ static void install(WebServer &web, String &latest, String &scanId) {
     if (busy.load()) return web.send(429,"text/plain","Reader busy. Try again.");
     String base = web.arg("base");
     bool enable = web.arg("auto") == "1";
-    if (!validBase(base)) return web.send(400,"text/plain","Invalid server");
+    if ((base.length() || enable) && !validBase(base)) return web.send(400,"text/plain","Invalid server");
     String cfg = String(enable ? "1" : "0") + base;
     Preferences prefs;
     if (!prefs.begin("spoolman", false)) return web.send(500,"text/plain","Cannot open settings");

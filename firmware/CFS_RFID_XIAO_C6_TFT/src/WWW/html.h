@@ -992,18 +992,14 @@ static const char indexData[] PROGMEM = R"==(<!DOCTYPE html>
     }
     var matDbObj = null;
     var currentEditIndex = -1;
+    let readerSaveQueue=Promise.resolve();
     function persistLocal() {
-      // Sent as a file upload (not a raw JSON body) so the ESP8266 can
-      // write it to flash in chunks as it arrives, instead of needing to
-      // hold the whole ~300KB+ file in RAM first.
-      var blob = new Blob([jsonDb], { type: "application/json" });
-      var formData = new FormData();
-      formData.append("file", blob, "material_database.json");
-      xhrRetry("POST", "/savedb", formData, null,
-        function () { /* saved silently, callers already show their own message */ },
-        function (xhr, reason) { mmMsg("Local save failed: " + reason, true); },
-        { timeoutMs: 30000 }
-      );
+      const content=jsonDb;
+      readerSaveQueue=readerSaveQueue.then(async()=>{
+        await transferText('/savedb',{method:'POST',body:await readerDbForm(content)});
+        const saved=await transferText('/material_database.json');
+        if(!sameDb(JSON.parse(content),JSON.parse(saved.text))) throw Error('Reader save not verified.');
+      }).catch(e=>alert('Local save failed · '+e.message));
     }
     function mmMsg(text, isError) {
       document.getElementById("mmMessage").innerHTML =
@@ -1218,6 +1214,18 @@ static const char indexData[] PROGMEM = R"==(<!DOCTYPE html>
       return window.location.protocol + "//" + window.location.hostname + ":8081";
     }
     // Printer transfer guard. Compare JSON values without depending on object key order.
+    async function readerDbForm(text) {
+      const raw=new Blob([text],{type:'application/json'});
+      let file=raw;
+      if(typeof CompressionStream==='function') {
+        const stream=raw.stream().pipeThrough(new CompressionStream('gzip'));
+        const packed=await new Response(stream).blob();
+        if(packed.size<raw.size) file=packed;
+      }
+      const form=new FormData();
+      form.append('file',file,file===raw?'material_database.json':'material_database.json.gz');
+      return form;
+    }
     let transferBusy=false, printerBaseline=null;
     const dbEl=id=>document.getElementById(id);
     const sameDb=(a,b)=>a===b || (!!a && !!b && typeof a==='object' && typeof b==='object' &&
@@ -1349,8 +1357,7 @@ static const char indexData[] PROGMEM = R"==(<!DOCTYPE html>
             // Retain a recoverable copy even if the reader disconnects mid-save.
             localStorage.setItem('cfs.preSync',initial);
             if(localStorage.getItem('cfs.preSync')!==initial) throw Error('Browser backup failed.');
-            const form=new FormData();
-            form.append('file',new Blob([raw.text],{type:'application/json'}),'material_database.json');
+            const form=await readerDbForm(raw.text);
             saving=true;
             await transferText('/savedb',{method:'POST',body:form});
             if(!sameDb(live,checkedDb((await transferText('/material_database.json')).text))) throw Error('Reader readback mismatch.');

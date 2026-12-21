@@ -34,7 +34,7 @@ function navigate(to) {
     Catalogue:'Search by name or ID. Press Enter or Search. Leave the box empty to browse the selected number of rows.',
     Profiles:'Save a link between a Spoolman filament and a reader material. No spool, tag or printer is changed.',
     Write:'A filament is a product. A spool is one physical roll. Choose an existing filament first to avoid duplicates.',
-    Settings:'Test and enable connects this session. Save Settings remembers the address. Standalone mode sends passive scans to this server even after you disconnect the page.'
+    Settings:'Opening Spoolman reconnects to the saved URL. Clear the URL and save to forget it. Standalone lookups are separate and continue with the browser closed.'
   }[activePage];
   el('State').textContent = api ? 'Connected' : 'Disconnected';
   notice('');
@@ -205,7 +205,11 @@ function action(key, fn) {
     el(key).disabled = true;
     notice('');
     try { await fn(); }
-    catch (err) { if (session===epoch) notice(err.message); }
+    catch (err) {
+      if(session!==epoch) return;
+      if(panel.open && ['Prepare','SaveRaw','Store'].includes(key)) alert(err.message);
+      else notice(err.message);
+    }
     finally { el(key).disabled = false; }
   };
 }
@@ -452,8 +456,7 @@ async function saveNewMaterial(record,original) {
     before.result.list[i]=record;
   } else before.result.list.push(record);
   before.result.count=before.result.list.length;
-  const content=JSON.stringify(before), data=new FormData();
-  data.append('file',new Blob([content],{type:'application/json'}),'material_database.json');
+  const content=JSON.stringify(before), data=await readerDbForm(content);
   const res=await fetch('/savedb',{method:'POST',body:data});
   if (!res.ok) throw Error(await res.text());
   if (JSON.stringify(await getDb())!==content) throw Error('Save not verified. Reload before retrying.');
@@ -477,7 +480,7 @@ action('Prepare',async()=>{
   const b=record.base;
   if (!confirm([copy?'Add a local material from #'+source.base.id+'?':'Use existing material?',
       '#'+b.id+' · '+b.brand+' · '+b.name+' · '+b.meterialType,weight+' · '+color,
-      copy ? 'The record will be included in a later manual Push to Printer.' : '',
+      copy ? 'Saved on the reader only. Select this ID separately in Review Push to Printer.' : '',
       'This loads the CFS writer. No tag or printer is written now.'].join('\n'))) return;
   if (copy) await saveNewMaterial(record);
   if (session!==epoch || selectedFilament!==f) return;
@@ -859,6 +862,13 @@ action('Create',async () => {
   for(const created of ids) recordLink(el('Notice'),'spool',created,false,ids.length>1);
 });
 
+let rememberedBase='';
+async function rememberServer(base,auto) {
+  const res=await fetch('/spoolman/settings',{method:'POST',headers:{'X-Spoolman':'1'},
+    body:new URLSearchParams({base,auto:auto?'1':'0'}),signal:AbortSignal.timeout(5000)});
+  if(!res.ok) throw Error(await res.text());
+  rememberedBase=base;
+}
 async function openSpoolman() {
   navigate('Settings');
   panel.showModal();
@@ -869,11 +879,12 @@ async function openSpoolman() {
     if (!res.ok) throw Error();
     const cfg = await res.text();
     if (epoch !== session) return;
-    if (cfg.length > 1) el('url').value = cfg.slice(1);
+    rememberedBase=cfg.slice(1);
+    el('url').value=rememberedBase;
     el('Auto').checked = cfg.startsWith('1');
     el('Mode').textContent = el('Auto').checked ? 'Standalone lookups on' : 'Standalone lookups off';
 
-    if (el('Auto').checked) await connect();
+    if (rememberedBase) await connect();
   } catch {
     if (epoch === session) el('Saved').textContent = 'Could not read settings.';
   } finally {
@@ -888,11 +899,15 @@ el('Save').onclick = async () => {
   const epoch = session;
   el('Save').disabled = true;
   try {
-    const base = server(el('url').value).slice(0,-7);
-    if (el('Auto').checked && !api) throw Error('Test and enable this server before turning on standalone lookups.');
-    const res = await fetch('/spoolman/settings',{method:'POST',headers:{'X-Spoolman':'1'},
-      body:new URLSearchParams({base,auto:el('Auto').checked?'1':'0'}),signal:AbortSignal.timeout(5000)});
-    if (!res.ok) throw Error(await res.text());
+    const base = val('url') ? server(val('url')).slice(0,-7) : '';
+    if (!base) el('Auto').checked=false;
+    if (el('Auto').checked && api!==base+'/api/v1') throw Error('Test and enable this server before turning on standalone lookups.');
+    await rememberServer(base,el('Auto').checked);
+    if(!base && epoch===session) {
+      el('Saved').textContent='Server forgotten. Standalone lookups are off.';
+      el('Mode').textContent='Standalone lookups off';
+      return;
+    }
     if (epoch === session) el('Mode').textContent = el('Auto').checked ? 'Standalone lookups on' : 'Standalone lookups off';
     if (epoch === session) el('Saved').textContent = el('Auto').checked ?
       'Saved. Passive scans will use this server even after you leave.' : 'Saved. Standalone lookups are off.';
@@ -1076,6 +1091,12 @@ async function connect() {
     if (epoch !== session) return;
     const match = /^v?(\d+)\.(\d+)\./.exec(version);
     if (!match || (+match[1] === 0 && +match[2] < 27)) throw Error('Requires Spoolman 0.27.0+');
+    if(base.slice(0,-7)!==rememberedBase) {
+      // A newly tested server never inherits passive scanning permission.
+      await rememberServer(base.slice(0,-7),false);
+      if(epoch!==session) return;
+      el('Mode').textContent='Standalone lookups off';
+    }
     api = base;
     el('connect').textContent = 'Disconnect';
     el('Saved').textContent = '';

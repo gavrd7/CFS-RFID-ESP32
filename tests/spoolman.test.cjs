@@ -123,6 +123,13 @@ test('opening Spoolman skips the previous scan', async () => {
   c.setTimeout = () => 1;
   c.latestScan = async () => ({id:'aa',uid:'0000ABCD'});
   c.request = async () => ({version:'0.27.1'});
+  c.fetch=async(path,opts)=>{
+    assert.equal(path,'/spoolman/settings');
+    assert.equal(opts.body.get('base'),'https://lan');
+    assert.equal(opts.body.get('auto'),'0');
+    return {ok:true};
+  };
+  c.loadProfiles=async()=>{};
   c.document.getElementById('smurl').value = 'https://lan';
   c.document.getElementById('smSaved').textContent='Test and enable this server';
   await c.document.getElementById('smconnect').onclick();
@@ -421,4 +428,39 @@ for(const kind of ['Spool','Filament']) test(kind+' catalogue retains rows acros
   assert.deepEqual(calls,kind==='Spool'?[0,1,1,2,3,4]:[0,1,1]);
   assert.equal(shown,kind==='Spool'?20:4);
   assert.match(get('Feedback').textContent,kind==='Spool'?/20 shown/:/4 shown · Incomplete/);
+});
+test('saved URL reconnects on every open without enabling standalone or rewriting preferences',async()=>{
+  const c=setup(),get=id=>c.document.getElementById('sm'+id);
+  get('Dialog').showModal=()=>{};
+  c.poll=()=>{};c.loadProfiles=async()=>{};
+  c.latestScan=async()=>({id:'aa',uid:'0000ABCD'});
+  let requests=0;
+  c.fetch=async(path,opts)=>{
+    assert.equal(path,'/spoolman/settings');
+    assert.equal(opts.method,undefined);
+    return {ok:true,text:async()=>'0https://lan/prefix'};
+  };
+  c.request=async url=>{
+    assert.equal(url,'https://lan/prefix/api/v1/info');
+    requests++;
+    return {version:'0.27.1'};
+  };
+  for(let n=0;n<2;n++){
+    await c.openSpoolman();
+    assert.equal(get('Auto').checked,false);
+    assert.equal(get('Lookup').hidden,false);
+    c.disconnect();
+  }
+  assert.equal(requests,2);
+});
+test('local material save failure opens a dialog without moving the editor',async()=>{
+  const c=setup(),get=id=>c.document.getElementById('sm'+id);
+  const dialog=get('Dialog');dialog.open=true;dialog.scrollTop=940;
+  let message;
+  c.alert=text=>message=text;
+  c.action('Prepare',async()=>{throw Error('Local save failed: incomplete flash write');});
+  await get('Prepare').onclick();
+  assert.match(message,/flash write/);
+  assert.equal(dialog.scrollTop,940);
+  assert.equal(get('Prepare').disabled,false);
 });

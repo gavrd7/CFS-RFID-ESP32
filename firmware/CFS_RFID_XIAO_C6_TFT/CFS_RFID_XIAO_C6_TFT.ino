@@ -63,7 +63,11 @@ WebServer webServer(80);
 AES aes;
 File upFile;
 String upMsg;
-bool saveDbFailed = false;
+const char *dbSaveError = "No upload received";
+size_t dbReceived = 0;
+uint32_t dbChecksum = 0;
+bool dbGzip = false;
+#include <esp_rom_crc.h>
 static bool fwUpdateActive = false;
 static bool fwUpdateReady = false;
 static size_t fwUpdateBytes = 0;
@@ -1523,11 +1527,16 @@ void setup()
   webServer.on("/", HTTP_GET, handleIndex);
   webServer.on("/material_database.json", HTTP_GET, handleDb);
   webServer.on("/savedb", HTTP_POST, []() {
-    if (saveDbFailed) {
-      webServer.send(500, "text/plain", "Local save failed. Check free space on the reader.");
+    if (dbSaveError) {
+      const size_t capacity=LittleFS.totalBytes(), used=LittleFS.usedBytes();
+      webServer.send(500, "text/plain", String("Local save failed: ") + dbSaveError +
+        ". Received " + String(dbReceived) + " bytes. Reader free space: " +
+        String(capacity>used ? capacity-used : 0) + " of " + String(capacity) +
+        " bytes. Previous database retained.");
     } else {
       webServer.send(200, "text/plain", "OK");
     }
+    dbSaveError = "No upload received";
   }, handleSaveDbUpload);
   webServer.on("/config", HTTP_POST, handleConfigP);
   webServer.on("/spooldata", HTTP_POST, handleSpoolData);
@@ -2184,11 +2193,14 @@ void handleConfigP()
 
 void handleDb()
 {
-  // Preference order: a locally-edited plain copy (from the new material
+  webServer.sendHeader("Cache-Control","no-store");
+  // Preference order: a locally-edited copy (from the new material
   // manager, saved via /savedb), then a previously uploaded .json (stored
   // gzipped via /updatedb.html), then the firmware's embedded default.
   File jsonFile = LittleFS.open("/matdb.json", "r");
   if (jsonFile) {
+    // New saves use gzip at the same atomic destination as legacy JSON.
+    if (jsonFile.peek()==0x1f) webServer.sendHeader("Content-Encoding","gzip");
     webServer.streamFile(jsonFile, "application/json");
     jsonFile.close();
     return;
@@ -2208,48 +2220,52 @@ void handleDb()
 
 void handleSaveDbUpload()
 {
-  // Writes the edited material_database.json straight to flash as each
-  // chunk arrives, instead of buffering the whole body in a String first.
-  // The old approach (webServer.arg("plain")) needed the entire file to
-  // fit in RAM at once - the MCU must not buffer a database of this size
-  // heap, and this file is now 300KB+, so that was guaranteed to fail
-  // (silently return an empty/truncated body, or just crash) well before
-  // it got anywhere near that size. Chunked writes have no such limit.
   HTTPUpload &upload = webServer.upload();
+  const char *stage="/matdb.tmp";
   if (upload.status == UPLOAD_FILE_START) {
-    saveDbFailed = false;
-    // Defensive: if a previous upload was interrupted (e.g. a WiFi drop
-    // mid-transfer) without the library calling us with
-    // UPLOAD_FILE_ABORTED - which isn't guaranteed for every kind of
-    // disconnect - upFile could still be open from that attempt.
-    // LittleFS only supports a handful of simultaneously open files, so
-    // a leaked handle here would make every subsequent file operation on
-    // the device fail silently, looking like the whole UI is "locked" on
-    // any client that connects. Always start clean.
-    if (upFile) {
-      upFile.close();
-    }
-    // Keep the previous database intact until the complete upload is on flash.
-    upFile = LittleFS.open("/matdb.tmp", "w");
-    if (!upFile) saveDbFailed = true;
+    if (upFile) upFile.close();
+    dbSaveError=nullptr;
+    dbReceived=0;
+    dbChecksum=0;
+    dbGzip=upload.filename=="material_database.json.gz";
+    upFile=LittleFS.open(stage,"w");
+    if (!upFile) dbSaveError="cannot open staging file";
   } else if (upload.status == UPLOAD_FILE_WRITE) {
-    if (upFile) {
-      size_t written = upFile.write(upload.buf, upload.currentSize);
-      if (written != upload.currentSize) saveDbFailed = true;
+    dbReceived+=upload.currentSize;
+    if (!dbSaveError) {
+      dbChecksum=esp_rom_crc32_le(dbChecksum,upload.buf,upload.currentSize);
+      if (!upFile || upFile.write(upload.buf,upload.currentSize)!=upload.currentSize)
+        dbSaveError="incomplete flash write";
     }
   } else if (upload.status == UPLOAD_FILE_END) {
     if (upFile) upFile.close();
-    File staged = LittleFS.open("/matdb.tmp", "r");
-    if (!staged || !upload.totalSize || staged.size() != upload.totalSize) saveDbFailed = true;
-    staged.close();
-    if (saveDbFailed || !LittleFS.rename("/matdb.tmp", "/matdb.json")) {
-      saveDbFailed = true;
-      LittleFS.remove("/matdb.tmp");
+    if (!dbSaveError) {
+      File staged=LittleFS.open(stage,"r");
+      if (!staged || !dbReceived || staged.size()!=dbReceived || upload.totalSize!=dbReceived)
+        dbSaveError="staged length mismatch";
+      else if (dbGzip && (dbReceived<18 || staged.peek()!=0x1f))
+        dbSaveError="invalid gzip header";
+      else {
+        uint8_t block[512];
+        uint32_t crc=0;
+        size_t remaining=dbReceived;
+        while (remaining) {
+          size_t n=staged.read(block,remaining<sizeof(block)?remaining:sizeof(block));
+          if (!n || n>sizeof(block) || n>remaining) break;
+          crc=esp_rom_crc32_le(crc,block,n);
+          remaining-=n;
+        }
+        if (remaining || crc!=dbChecksum) dbSaveError="flash readback mismatch";
+      }
+      staged.close();
     }
+    if (!dbSaveError && !LittleFS.rename(stage,"/matdb.json"))
+      dbSaveError="cannot activate staged database";
+    if (dbSaveError) LittleFS.remove(stage);
   } else if (upload.status == UPLOAD_FILE_ABORTED) {
-    saveDbFailed = true;
+    dbSaveError="upload interrupted";
     if (upFile) upFile.close();
-    LittleFS.remove("/matdb.tmp");
+    LittleFS.remove(stage);
   }
 }
 
