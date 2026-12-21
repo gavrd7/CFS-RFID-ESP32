@@ -18,6 +18,7 @@
 #include <MD5Builder.h>
 #include "libssh_esp32.h"
 #include <libssh/libssh.h>
+#include <mbedtls/sha256.h>
 #include "src/includes.h"
 #include "display_material_names.h"
 #include "cfs_display_logo.h"
@@ -56,11 +57,18 @@ MFRC522 mfrc522(RFID_SS_PIN, RFID_RST_PIN);
 Adafruit_ST7789 tft(TFT_CS_PIN, TFT_DC_PIN, TFT_RST_PIN);
 MFRC522::MIFARE_Key key;
 MFRC522::MIFARE_Key ekey;
+#include "src/spoolman_client.h"
+#include "src/WWW/spoolman_js.h"
+#include "src/WWW/reader_css.h"
 WebServer webServer(80);
 AES aes;
 File upFile;
 String upMsg;
-bool saveDbFailed = false;
+const char *dbSaveError = "No upload received";
+size_t dbReceived = 0;
+uint32_t dbChecksum = 0;
+bool dbGzip = false;
+#include <esp_rom_crc.h>
 static bool fwUpdateActive = false;
 static bool fwUpdateReady = false;
 static size_t fwUpdateBytes = 0;
@@ -114,7 +122,11 @@ static RfidResetResult tryRfidReset(bool manual, bool protocol = false);
 static RfidAction rfidAction = RfidAction::Passive;
 static bool writeSelectionApplied = false;
 static bool tagHeld = false;
+// A presentation survives removal. Only capture while the Spoolman UI is polling.
 static String heldUid;
+static String scanUid, smScanId = "0";
+static uint32_t scanPollAt = 0;
+static bool scanListening = false;
 static unsigned long nextPresenceCheck = 0;
 static uint8_t absentChecks = 0;
 static unsigned long previewUntil = 0;
@@ -354,6 +366,19 @@ void drawDisplay() {
     textCentered(writing?"Present tag to write":"Present tag to read",120,214,&FreeSans9pt7b,SCREEN_MUTED);
     digitalWrite(TFT_CS_PIN,HIGH);return;
   }
+  const auto &sp = Spoolman::screen;
+  if (sp.scan.length() && sp.scan == smScanId && displayMode != "RFID ERROR") {
+    textCentered(elide(sp.title,17),120,79,&FreeSansBold12pt7b,SCREEN_WHITE);
+    textCentered(elide(sp.name,22),120,109,&FreeSans9pt7b,SCREEN_WHITE);
+    if (sp.color.length() == 6) {
+      tft.fillCircle(120,148,24,rgb565(sp.color));
+      tft.drawCircle(120,148,24,SCREEN_MUTED);
+      textCentered("#" + sp.color,120,193,&FreeSans9pt7b,SCREEN_WHITE);
+    }
+    textCentered(sp.weight.length() ? sp.weight : String("Spoolman"),120,222,&FreeSans9pt7b,SCREEN_MUTED);
+    digitalWrite(TFT_CS_PIN,HIGH);
+    return;
+  }
   bool isRead=displayMode=="TAG READ" || displayMode=="PASSIVE READ";
   bool isError=displayMode=="READ ERROR" || displayMode=="RFID ERROR" || displayMode=="WRITE ERROR";
   String brand=isRead?lastReadBrand:selectedBrand;
@@ -394,7 +419,20 @@ static void handleTftTransfer() {
   noteDisplayActivity();
   webServer.send(200,"text/plain","OK");
 }
+// Retain the last one-shot result independently of subsequent TFT changes.
+static String writeTicket;
+static const char *writeOutcome = nullptr;
+
 void screenStatus(const String &mode) {
+  if (writeTicket.length() && !writeOutcome) {
+    if (mode == "WRITE COMPLETE") writeOutcome = "complete";
+    else if (mode == "WRITE ERROR" || mode == "RFID ERROR") writeOutcome = "failed";
+    else if (mode == "READY" || mode == "READY TO READ") writeOutcome = "cancelled";
+  }
+  if (mode=="READY TO WRITE" || mode=="READY TO READ" || mode=="WRITE COMPLETE" || mode=="WRITE ERROR") {
+    smScanId = "0";
+    scanUid = "";
+  }
   displayMode=mode;
   displayDirty=true;
   noteDisplayActivity();
@@ -691,7 +729,19 @@ static bool runExecCaptured(ssh_session session, const char *command, String &ou
 // channel, CHUNK_SIZE at a time - never buffers the whole body.
 static const size_t STREAM_CHUNK_SIZE = 2048;
 
-static bool streamClientToSsh(WiFiClient &client, ssh_channel channel, long remaining, String &err)
+// One review per reader. A new review invalidates any outstanding push.
+static String reviewedHash, reviewedHost, reviewTicket, rebootTicket, activatedHash;
+static unsigned long reviewedAt;
+static bool printerHash(ssh_session session, const String &path, String &hash, String &err) {
+  String out;
+  if (!runExecCaptured(session, (String("sha256sum ") + path).c_str(), out, err)) return false;
+  hash = out.substring(0,64);
+  if (hash.length() != 64) { err = "Cannot verify printer file with sha256sum"; return false; }
+  for (int i=0;i<64;i++) if (!isxdigit(hash[i])) {err = "Invalid printer checksum"; return false;}
+  return true;
+}
+
+static bool streamClientToSsh(WiFiClient &client, ssh_channel channel, long remaining, String &err, mbedtls_sha256_context *digest)
 {
   char buf[STREAM_CHUNK_SIZE];
   unsigned long start = millis();
@@ -705,7 +755,7 @@ static bool streamClientToSsh(WiFiClient &client, ssh_channel channel, long rema
         err = "client read error mid-body";
         return false;
       }
-      if (ssh_channel_write(channel, buf, n) < 0) {
+      if (mbedtls_sha256_update(digest, (const unsigned char*)buf, n) != 0 || ssh_channel_write(channel, buf, n) != n) {
         err = "ssh write failed";
         return false;
       }
@@ -827,7 +877,19 @@ static bool scpPushFileStreaming(ssh_session session, WiFiClient &client, long c
     return false;
   }
 
-  bool ok = streamClientToSsh(client, channel, contentLength, err);
+  mbedtls_sha256_context digest;
+  mbedtls_sha256_init(&digest);
+  unsigned char bytes[32];
+  bool ok = mbedtls_sha256_starts(&digest, 0) == 0 &&
+            streamClientToSsh(client, channel, contentLength, err, &digest) &&
+            mbedtls_sha256_finish(&digest, bytes) == 0;
+  mbedtls_sha256_free(&digest);
+  String expected;
+  if (ok) {
+    char hex[65];
+    for (int i=0;i<32;i++) snprintf(hex+2*i, 3, "%02x", bytes[i]);
+    expected = hex;
+  }
 
   if (ok) {
     const char zero = 0; // trailing null byte per the scp sink protocol
@@ -869,30 +931,30 @@ static bool scpPushFileStreaming(ssh_session session, WiFiClient &client, long c
     return false;
   }
 
-  // Only now, with a fully-verified temp file in hand, replace the live
-  // database. A rename on the same filesystem is atomic - the printer
-  // will only ever see the old complete file or the new complete file,
-  // never something in between.
-  String mvCmd = String("mv -f ") + tmpPath + " " + remotePath;
-  if (!runExecChecked(session, mvCmd.c_str(), err)) {
-    err = "transfer succeeded but could not activate it: " + err;
+  String staged;
+  if (!printerHash(session,tmpPath,staged,err) || staged != expected) {
+    err = "Staged database checksum mismatch. Printer unchanged.";
     return false;
   }
-
-  // The write and rename above are only in the page cache at this point -
-  // not guaranteed durable until the filesystem actually flushes them to
-  // flash, which normally happens in the background every few seconds.
-  // A reboot issued immediately after (as our own /pushdb?reboot=1 does,
-  // over an already-open SSH session with none of the natural delay a
-  // phone app doing this over the network would have) can race ahead of
-  // that flush and discard the unflushed write entirely, silently
-  // reverting the printer back to whatever was last durably on disk.
-  String syncErr;
-  if (!runExecChecked(session, "sync", syncErr)) {
-    err = "transfer and activation succeeded, but could not sync to disk: " + syncErr;
+  // Preserve the previous backup until its replacement is durable and verified.
+  String backup = remotePath + ".cfs.bak";
+  String next = backup + ".new";
+  String check = String("test \"$(sha256sum ") + remotePath + " | cut -c1-64)\" = " + reviewedHash;
+  String cmdBackup = check + " && cp -p " + remotePath + " " + next +
+    " && sync && test \"$(sha256sum " + next + " | cut -c1-64)\" = " + reviewedHash +
+    " && mv -f " + next + " " + backup + " && sync";
+  if (!runExecChecked(session,cmdBackup.c_str(),err)) {
+    err = "Live database changed or backup failed. No activation.";
     return false;
   }
-
+  String activate = check + " && mv -f " + tmpPath + " " + remotePath + " && sync";
+  String actual;
+  if (!runExecChecked(session,activate.c_str(),err) ||
+      !printerHash(session,remotePath,actual,err) || actual != expected) {
+    err = "Activation unconfirmed. Inspect live database and .cfs.bak before retrying.";
+    return false;
+  }
+  activatedHash = actual;
   return true;
 }
 
@@ -1015,7 +1077,10 @@ static bool scpPullFileStreaming(ssh_session session, WiFiClient &client, String
   // Now we know the size - send the HTTP response headers before
   // streaming the body, so the client gets a proper Content-Length.
   client.print("HTTP/1.1 200 OK\r\n");
-  client.print("Content-Type: application/json\r\n");
+  client.print("Content-Type: application/json\r\nCache-Control: no-store\r\n");
+  if (reviewTicket.length()) {
+    client.print("Access-Control-Expose-Headers: X-Review\r\nX-Review: " + reviewTicket + "\r\n");
+  }
   client.print("Content-Length: " + String(filesize) + "\r\n");
   client.print("Access-Control-Allow-Origin: *\r\n");
   client.print("Connection: close\r\n\r\n");
@@ -1092,16 +1157,26 @@ static void handleRawRequest(WiFiClient &client)
   String query = qm >= 0 ? pathAndQuery.substring(qm + 1) : "";
 
   long contentLength = -1;
-  String headerLine;
+  String headerLine, requestOrigin, requestHost;
   while (readLineFromClient(client, headerLine, 10000) && headerLine.length() > 0) {
     String lower = headerLine;
     lower.toLowerCase();
+    if (lower.startsWith("origin:")) { requestOrigin=lower.substring(7); requestOrigin.trim(); }
+    if (lower.startsWith("host:")) { requestHost=lower.substring(5); requestHost.trim(); }
     if (lower.startsWith("content-length:")) {
       contentLength = headerLine.substring(headerLine.indexOf(':') + 1).toInt();
     }
   }
 
-  Serial.printf("%% raw %s %s (contentLength=%ld)\n", method.c_str(), pathAndQuery.c_str(), contentLength);
+  // The review and write routes belong to the reader UI on port 80.
+  if (method == "POST" || query == "review=1") {
+    int port=requestHost.lastIndexOf(':');
+    if (port<=0 || requestOrigin != "http://" + requestHost.substring(0,port)) {
+      sendRawError(client,403,"Forbidden","Open the reader UI directly.");
+      client.stop(); return;
+    }
+  }
+  Serial.printf("%% raw %s %s (contentLength=%ld)\n", method.c_str(), path.c_str(), contentLength);
 
   String err;
   ssh_session session = openAuthedSession(err);
@@ -1111,33 +1186,38 @@ static void handleRawRequest(WiFiClient &client)
     return;
   }
 
+  String livePath = String(remoteDir()) + REMOTE_FILENAME;
   if (method == "GET" && path == "/getdb") {
-    bool ok = scpPullFileStreaming(session, client, err);
-    Serial.printf("%% /getdb (raw) result: ok=%d err=%s\n", ok, err.c_str());
-    // On failure after headers were already sent, nothing more we can do -
-    // the client will see a short/truncated body and can retry.
-  } else if (method == "POST" && path == "/pushdb") {
-    if (contentLength <= 0) {
-      sendRawError(client, 400, "Bad Request", "missing or empty body");
-    } else {
-      bool ok = scpPushFileStreaming(session, client, contentLength, err);
-      if (ok && query.indexOf("reboot=1") >= 0) {
-        // The Android app's reboot command runs over a brand new SSH
-        // session (fresh TCP handshake, fresh auth) rather than reusing
-        // an existing one - that naturally costs it a real, if
-        // accidental, pause between the file write completing and the
-        // reboot firing. Our session reuse is faster but removes that
-        // pause entirely, giving the printer's own material-handling
-        // process (very plausibly something watching the file via
-        // inotify) no time to react to the change before it reboots.
-        // Replicate that breathing room deliberately instead of by
-        // accident.
-        delay(3000);
-        String rebootErr;
-        if (!runExec(session, "reboot", rebootErr)) {
-          err = "pushed OK, but reboot command failed: " + rebootErr;
-        }
+    reviewTicket = "";
+    if (query == "review=1") {
+      rebootTicket = "";
+      if (!printerHash(session,livePath,reviewedHash,err)) {
+        sendRawError(client,502,"Review failed",err);
+        ssh_disconnect(session); ssh_free(session); client.stop(); return;
       }
+      reviewedHost = PRINTER_HOSTNAME;
+      reviewedAt = millis();
+      reviewTicket = String(esp_random(),HEX) + String(esp_random(),HEX);
+    }
+    if (!scpPullFileStreaming(session, client, err)) reviewTicket = "";
+  } else if (method == "POST" && path == "/verified-reboot") {
+    String currentHash;
+    bool allowed = rebootTicket.length() && query == "ticket=" + rebootTicket &&
+      reviewedHost == PRINTER_HOSTNAME && millis()-reviewedAt < 300000 &&
+      printerHash(session,livePath,currentHash,err) && currentHash == activatedHash;
+    rebootTicket = "";
+    if (allowed && runExec(session,"reboot",err))
+      client.print("HTTP/1.1 204 No Content\r\nAccess-Control-Allow-Origin: *\r\nConnection: close\r\n\r\n");
+    else sendRawError(client,409,"Reboot not confirmed",err);
+  } else if (method == "POST" && path == "/pushdb") {
+    if (contentLength <= 0 || !reviewTicket.length() || query != "ticket=" + reviewTicket ||
+        reviewedHost != PRINTER_HOSTNAME || millis()-reviewedAt >= 300000) {
+      sendRawError(client,409,"Fresh review required","Review the live database again.");
+    } else {
+      String used = reviewTicket;
+      reviewTicket = "";
+      bool ok = scpPushFileStreaming(session, client, contentLength, err);
+      if (ok) rebootTicket = used;
       if (ok) {
         String msg = "pushed OK";
         client.print("HTTP/1.1 200 OK\r\n");
@@ -1263,6 +1343,8 @@ static bool resetRfidHardware()
   mfrc522.PCD_Init();
   tagHeld = false;
   heldUid = "";
+  scanUid = "";
+  smScanId = "0";
   absentChecks = 0;
   nextPresenceCheck = 0;
   tagCooldownUntil = 0;
@@ -1426,20 +1508,61 @@ void setup()
   }
 
   webServer.on("/config", HTTP_GET, handleConfig);
+  Spoolman::install(webServer, scanUid, smScanId);
+  // Keep only the two compile-time values outside the compressed page.
+  webServer.on("/reader-info.js", HTTP_GET, []() {
+    webServer.sendHeader("Cache-Control","no-store");
+    webServer.send_P(200, "application/javascript",
+      "document.getElementById('readerBoard').textContent="
+      "document.getElementById('updateBoard').textContent='" BOARD_NAME "';"
+      "document.getElementById('readerVersion').textContent='" FW_DISPLAY_VERSION "';");
+  });
+  webServer.on("/reader.css", HTTP_GET, []() {
+    webServer.sendHeader("Content-Encoding","gzip");
+    webServer.sendHeader("Cache-Control","no-store");
+    webServer.send_P(200, "text/css; charset=utf-8", reinterpret_cast<const char *>(readerCSS), sizeof(readerCSS));
+  });
+  webServer.on("/spoolman.js", HTTP_GET, []() {
+    webServer.sendHeader("Content-Encoding","gzip");
+    webServer.sendHeader("Cache-Control","no-store");
+    webServer.send_P(200, "application/javascript", reinterpret_cast<const char *>(spoolmanJS), sizeof(spoolmanJS));
+  });
+  webServer.on("/spoolman", HTTP_GET, []() {
+    webServer.sendHeader("Location", "/#spoolman");
+    webServer.send(302, "text/plain", "");
+  });
+  webServer.on("/spoolman/scan", HTTP_GET, []() {
+    webServer.sendHeader("Cache-Control", "no-store");
+    scanListening = true;
+    scanPollAt = millis();
+    webServer.send(200, "text/plain", smScanId + ":" + scanUid);
+  });
   webServer.on("/index.html", HTTP_GET, handleIndex);
   webServer.on("/", HTTP_GET, handleIndex);
   webServer.on("/material_database.json", HTTP_GET, handleDb);
   webServer.on("/savedb", HTTP_POST, []() {
-    if (saveDbFailed) {
-      webServer.send(500, "text/plain", "could not open /matdb.json for write");
+    if (dbSaveError) {
+      const size_t capacity=LittleFS.totalBytes(), used=LittleFS.usedBytes();
+      webServer.send(500, "text/plain", String("Local save failed: ") + dbSaveError +
+        ". Received " + String(dbReceived) + " bytes. Reader free space: " +
+        String(capacity>used ? capacity-used : 0) + " of " + String(capacity) +
+        " bytes. Previous database retained.");
     } else {
       webServer.send(200, "text/plain", "OK");
     }
+    dbSaveError = "No upload received";
   }, handleSaveDbUpload);
   webServer.on("/config", HTTP_POST, handleConfigP);
   webServer.on("/spooldata", HTTP_POST, handleSpoolData);
   webServer.on("/readtag", HTTP_POST, handleReadTag);
   webServer.on("/writetag", HTTP_POST, handleWriteTag);
+  webServer.on("/writeresult", HTTP_GET, []() {
+    webServer.sendHeader("Cache-Control", "no-store");
+    if (!writeTicket.length() || webServer.arg("id") != writeTicket)
+      return webServer.send(404, "text/plain", "unknown");
+    webServer.send(200, "text/plain", writeOutcome ? writeOutcome :
+                   (rfidAction == RfidAction::Write ? "waiting" : "unknown"));
+  });
   webServer.on("/canceltag", HTTP_POST, handleCancelTag);
   webServer.on("/rfid/status", HTTP_GET, []() {
     webServer.sendHeader("Cache-Control", "no-store");
@@ -1563,6 +1686,10 @@ static void failRfidPresentation(bool protocolError = true, bool cleanTag = true
 
 void loop()
 {
+  if (scanListening && millis() - scanPollAt > 30000) {
+    scanListening = false;
+    if (!Spoolman::automatic) { scanUid = ""; smScanId = "0"; displayDirty = true; }
+  }
   serviceAutomaticAP();
   #ifdef DEBUG_CLI
   static uint32_t lastTempSample = 0;
@@ -1599,6 +1726,9 @@ void loop()
   }
   #endif
   webServer.handleClient();
+  Spoolman::service(smScanId, scanUid, rfidAction == RfidAction::Passive &&
+                    !rfidHardwareFault && !fwUpdateActive && !tftTransferMode.length());
+  if (Spoolman::dirty) { displayDirty = true; Spoolman::dirty = false; }
   // Register checks are independent of tag presence; no-tag timeouts are normal.
   if (!tftTransferMode.length() &&
       !fwUpdateActive && rfidRecoveryIntervalElapsed(millis(), lastRfidHealthCheck, 2000)) {
@@ -1666,6 +1796,11 @@ void loop()
     tapUid += String(mfrc522.uid.uidByte[i], HEX);
   }
   Serial.printf("Tag present: UID=%s action=%d\n", tapUid.c_str(), (int)rfidAction);
+  if ((scanListening || Spoolman::automatic) && rfidAction == RfidAction::Passive) {
+    scanUid = tapUid;
+    smScanId = String(esp_random(), HEX) + String(esp_random(), HEX);
+    Spoolman::schedule(smScanId);
+  }
   tagHeld=true;heldUid=tapUid;absentChecks=0;nextPresenceCheck=millis()+300;
   displayUid=tapUid;
 
@@ -1945,62 +2080,13 @@ void createKey()
   }
 }
 
-// 1. Central function that maps any placeholder to its live value
-String getTemplateValue(const char* placeholder) {
-  if (strcmp(placeholder, "%BOARD_NAME%") == 0) return BOARD_NAME;
-  if (strcmp(placeholder, "%FW_VERSION%")    == 0) return FW_DISPLAY_VERSION;
-  return ""; // Fallback if unknown
-}
-
-// 2. Central list of all supported placeholders in PROGMEM
-const char* const TEMPLATE_KEYS[] = {
-  "%BOARD_NAME%",
-  "%FW_VERSION%"
-};
-const size_t TEMPLATE_KEY_COUNT = sizeof(TEMPLATE_KEYS) / sizeof(TEMPLATE_KEYS[0]);
-
-// 3. Reusable function to serve ANY PROGMEM webpage with live variables
-void sendTemplate_P(const char* htmlData) {
-  webServer.setContentLength(CONTENT_LENGTH_UNKNOWN);
-  webServer.send(200, "text/html", "");
-
-  const char* cursor = htmlData;
-
-  while (*cursor != '\0') {
-    const char* earliestMatch = nullptr;
-    const char* matchedKey = nullptr;
-
-    // Scan for the next placeholder in the HTML
-    for (size_t i = 0; i < TEMPLATE_KEY_COUNT; i++) {
-      const char* found = strstr(cursor, TEMPLATE_KEYS[i]);
-      if (found != nullptr && (earliestMatch == nullptr || found < earliestMatch)) {
-        earliestMatch = found;
-        matchedKey = TEMPLATE_KEYS[i];
-      }
-    }
-
-    // No more placeholders left; send the rest of the file
-    if (earliestMatch == nullptr) {
-      webServer.sendContent_P(cursor, strlen(cursor));
-      break;
-    }
-
-    // Send static HTML up to the placeholder
-    if (earliestMatch > cursor) {
-      webServer.sendContent_P(cursor, earliestMatch - cursor);
-    }
-
-    // Fetch live value and advance cursor
-    webServer.sendContent(getTemplateValue(matchedKey));
-    cursor = earliestMatch + strlen(matchedKey);
-  }
-
-  webServer.sendContent("");
-}
-
+// Serve directly from program flash. The browser expands the page.
 void handleIndex()
 {
-  sendTemplate_P(indexData);
+  webServer.sendHeader("Cache-Control","no-store");
+  webServer.sendHeader("Content-Encoding","gzip");
+  webServer.send_P(200, "text/html; charset=utf-8",
+    reinterpret_cast<const char *>(readerPage), sizeof(readerPage));
 }
 
 void handle404()
@@ -2072,11 +2158,14 @@ void handleConfigP()
 
 void handleDb()
 {
-  // Preference order: a locally-edited plain copy (from the new material
+  webServer.sendHeader("Cache-Control","no-store");
+  // Preference order: a locally-edited copy (from the new material
   // manager, saved via /savedb), then a previously uploaded .json (stored
   // gzipped via /updatedb.html), then the firmware's embedded default.
   File jsonFile = LittleFS.open("/matdb.json", "r");
   if (jsonFile) {
+    // New saves use gzip at the same atomic destination as legacy JSON.
+    if (jsonFile.peek()==0x1f) webServer.sendHeader("Content-Encoding","gzip");
     webServer.streamFile(jsonFile, "application/json");
     jsonFile.close();
     return;
@@ -2096,44 +2185,52 @@ void handleDb()
 
 void handleSaveDbUpload()
 {
-  // Writes the edited material_database.json straight to flash as each
-  // chunk arrives, instead of buffering the whole body in a String first.
-  // The old approach (webServer.arg("plain")) needed the entire file to
-  // fit in RAM at once - the MCU must not buffer a database of this size
-  // heap, and this file is now 300KB+, so that was guaranteed to fail
-  // (silently return an empty/truncated body, or just crash) well before
-  // it got anywhere near that size. Chunked writes have no such limit.
   HTTPUpload &upload = webServer.upload();
+  const char *stage="/matdb.tmp";
   if (upload.status == UPLOAD_FILE_START) {
-    saveDbFailed = false;
-    // Defensive: if a previous upload was interrupted (e.g. a WiFi drop
-    // mid-transfer) without the library calling us with
-    // UPLOAD_FILE_ABORTED - which isn't guaranteed for every kind of
-    // disconnect - upFile could still be open from that attempt.
-    // LittleFS only supports a handful of simultaneously open files, so
-    // a leaked handle here would make every subsequent file operation on
-    // the device fail silently, looking like the whole UI is "locked" on
-    // any client that connects. Always start clean.
-    if (upFile) {
-      upFile.close();
-    }
-    if (LittleFS.exists("/matdb.json")) {
-      LittleFS.remove("/matdb.json");
-    }
-    upFile = LittleFS.open("/matdb.json", "w");
-    if (!upFile) saveDbFailed = true;
+    if (upFile) upFile.close();
+    dbSaveError=nullptr;
+    dbReceived=0;
+    dbChecksum=0;
+    dbGzip=upload.filename=="material_database.json.gz";
+    upFile=LittleFS.open(stage,"w");
+    if (!upFile) dbSaveError="cannot open staging file";
   } else if (upload.status == UPLOAD_FILE_WRITE) {
-    if (upFile) {
-      size_t written = upFile.write(upload.buf, upload.currentSize);
-      if (written != upload.currentSize) saveDbFailed = true;
+    dbReceived+=upload.currentSize;
+    if (!dbSaveError) {
+      dbChecksum=esp_rom_crc32_le(dbChecksum,upload.buf,upload.currentSize);
+      if (!upFile || upFile.write(upload.buf,upload.currentSize)!=upload.currentSize)
+        dbSaveError="incomplete flash write";
     }
   } else if (upload.status == UPLOAD_FILE_END) {
-    if (upFile) {
-      upFile.close();
-    }
-  } else if (upload.status == UPLOAD_FILE_ABORTED) {
-    saveDbFailed = true;
     if (upFile) upFile.close();
+    if (!dbSaveError) {
+      File staged=LittleFS.open(stage,"r");
+      if (!staged || !dbReceived || staged.size()!=dbReceived || upload.totalSize!=dbReceived)
+        dbSaveError="staged length mismatch";
+      else if (dbGzip && (dbReceived<18 || staged.peek()!=0x1f))
+        dbSaveError="invalid gzip header";
+      else {
+        uint8_t block[512];
+        uint32_t crc=0;
+        size_t remaining=dbReceived;
+        while (remaining) {
+          size_t n=staged.read(block,remaining<sizeof(block)?remaining:sizeof(block));
+          if (!n || n>sizeof(block) || n>remaining) break;
+          crc=esp_rom_crc32_le(crc,block,n);
+          remaining-=n;
+        }
+        if (remaining || crc!=dbChecksum) dbSaveError="flash readback mismatch";
+      }
+      staged.close();
+    }
+    if (!dbSaveError && !LittleFS.rename(stage,"/matdb.json"))
+      dbSaveError="cannot activate staged database";
+    if (dbSaveError) LittleFS.remove(stage);
+  } else if (upload.status == UPLOAD_FILE_ABORTED) {
+    dbSaveError="upload interrupted";
+    if (upFile) upFile.close();
+    LittleFS.remove(stage);
   }
 }
 
@@ -2236,6 +2333,9 @@ void handleWriteTag() {
   if(!writeSelectionApplied) {
     webServer.send(409,"text/plain","Apply filament selection before arming write");return;
   }
+  writeTicket = String(esp_random(), HEX) + "-" + String(esp_random(), HEX);
+  writeOutcome = nullptr;
+  webServer.sendHeader("X-Write-ID", writeTicket);
   rfidAction=RfidAction::Write;
   readArmed=false;
   previewUntil=0;

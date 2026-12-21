@@ -1,383 +1,13 @@
+// Page source. Regenerate reader_page.h using tools/pack_reader_page.py after edits.
 static const char indexData[] PROGMEM = R"==(<!DOCTYPE html>
 <html>
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- Contactless icon attribution and Apache 2.0 licence are included in reader.css. -->
+  <link rel="icon" type="image/svg+xml" sizes="any" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIGhlaWdodD0iMjQiIHZpZXdCb3g9IjgwIC04ODAgODAwIDgwMCIgd2lkdGg9IjI0Ij48Y2lyY2xlIGN4PSI0ODAiIGN5PSItNDgwIiByPSIzOTgiIGZpbGw9IndoaXRlIi8+PHBhdGggZmlsbD0iIzEyNmFjMSIgZD0iTTMzNi0zNzRxOS0yNCAxNC41LTUwLjVUMzU2LTQ4MHEwLTI5LTUuNS01NS41VDMzNi01ODZsLTc0IDMwcTYgMTggMTAgMzd0NCAzOXEwIDIwLTQgMzl0LTEwIDM3bDc0IDMwWm0xMjggNTRxMTctMzggMjQuNS03OHQ3LjUtODJxMC00Mi03LjUtODJUNDY0LTY0MGwtNzQgMzBxMTQgMzAgMjAgNjIuNXQ2IDY3LjVxMCAzNS02IDY3LjVUMzkwLTM1MGw3NCAzMFptMTMwIDU0cTIxLTUwIDMxLjUtMTAzLjVUNjM2LTQ4MHEwLTU3LTEwLjUtMTEwLjVUNTk0LTY5NGwtNzQgMzJxMTggNDIgMjcgODh0OSA5NHEwIDQ4LTkgOTR0LTI3IDg4bDc0IDMyWk00ODAtODBxLTgzIDAtMTU2LTMxLjVUMTk3LTE5N3EtNTQtNTQtODUuNS0xMjdUODAtNDgwcTAtODMgMzEuNS0xNTZUMTk3LTc2M3E1NC01NCAxMjctODUuNVQ0ODAtODgwcTgzIDAgMTU2IDMxLjVUNzYzLTc2M3E1NCA1NCA4NS41IDEyN1Q4ODAtNDgwcTAgODMtMzEuNSAxNTZUNzYzLTE5N3EtNTQgNTQtMTI3IDg1LjVUNDgwLTgwWm0wLTgwcTEzNCAwIDIyNy05M3Q5My0yMjdxMC0xMzQtOTMtMjI3dC0yMjctOTNxLTEzNCAwLTIyNyA5M3QtOTMgMjI3cTAgMTM0IDkzIDIyN3QyMjcgOTNabTAtMzIwWiIvPjwvc3ZnPg==">
   <title>Creality CFS RFID Manager</title>
-  <style>
-    .btn {
-      background-color: #0047AB;
-      border: none;
-      color: #FFFFFF;
-      padding: 16px 30px 16px 30px;
-      font-size: 16px;
-      cursor: pointer;
-      font-weight: bold;
-      margin: 10px;
-      border-radius: 30px;
-    }
-
-    .btn:hover {
-      background-color: #1976D2;
-    }
-
-    svg {
-      fill: #0047AB;
-      background-color: #E0E0E0;
-      border: none;
-      cursor: pointer;
-    }
-
-    svg:hover {
-      fill: #1976D2;
-      background-color: #E0E0E0;
-    }
-
-    body {
-      font-family: arial, sans-serif;
-      background-color: #E0E0E0;
-      margin: 0;
-    }
-
-    label {
-      color: #000000;
-      font-size: 18px;
-      font-weight: bold;
-      font-family: arial, sans-serif;
-    }
-
-    .main {
-      padding: 0;
-      position: absolute;
-      top: 0;
-      right: 0;
-      bottom: 0;
-      left: 0;
-      background-color: #E0E0E0;
-      font-size: 16px;
-      font-weight: bold;
-      color: #000000;
-      font-family: arial, sans-serif;
-    }
-
-    input[type="color"] {
-      border: 1px solid #000000;
-      background-color: #ffffff;
-      width: 140px;
-      height: 40px;
-      margin: 10px;
-      cursor: pointer;
-    }
-
-    table {
-      font-family: arial, sans-serif;
-      border-collapse: collapse;
-    }
-
-    select {
-      height: 40px;
-      width: 140px;
-      padding: 10px;
-      font-size: 16px;
-      margin: 10px;
-      cursor: pointer;
-    }
-
-    .msg {
-      color: #000000;
-      font-size: 16px;
-      font-weight: bold;
-      text-shadow: none;
-    }
-
-    .errormsg {
-      color: #ff0000;
-      font-size: 16px;
-      font-weight: bold;
-      text-shadow: none;
-    }
-
-    dialog {
-      padding: 0 !important;
-      border: none;
-      margin: 0;
-      min-width: 100%;
-      min-height: 100%;
-      max-width: 100%;
-      max-height: 100%;
-      background-color: #E0E0E0;
-    }
-
-    td {
-      border: none;
-      text-align: left;
-      padding: 8px;
-    }
-
-    th {
-      border: none;
-      color: white;
-      background-color: #154c79;
-      text-align: center;
-      padding: 8px;
-    }
-
-    input[type="text"] {
-      padding: 10px;
-      font-size: 16px;
-      margin: 2px;
-      border: 1px solid #000000;
-      cursor: pointer;
-    }
-
-    input[type="text"]:invalid {
-      border: 1px solid red;
-    }
-
-    input[type="text"]:invalid:focus {
-      background-color: rgba(255, 0, 0, 0.486);
-      background-blend-mode: overlay;
-    }
-
-    progress {
-      border-radius: 6px;
-      width: 200px;
-      height: 16px;
-      overflow: hidden;
-    }
-
-    progress::-webkit-progress-bar {
-      background-color: #ffffff;
-      border-radius: 6px;
-    }
-
-    progress::-webkit-progress-value {
-      background-color: #3498db;
-      border-bottom-left-radius: 6px;
-      border-top-left-radius: 6px;
-      float: left;
-    }
-
-    #loader {
-      z-index: 1;
-      width: 50px;
-      height: 50px;
-      margin: 0 0 0 0;
-      border: 6px solid #f3f3f3;
-      border-radius: 50%;
-      border-top: 6px solid #3498db;
-      width: 50px;
-      height: 50px;
-      -webkit-animation: spin 2s linear infinite;
-      animation: spin 2s linear infinite;
-    }
-
-    @-webkit-keyframes spin {
-      0% {
-        -webkit-transform: rotate(0deg);
-      }
-
-      100% {
-        -webkit-transform: rotate(360deg);
-      }
-    }
-
-    @keyframes spin {
-      0% {
-        transform: rotate(0deg);
-      }
-
-      100% {
-        transform: rotate(360deg);
-      }
-    }
-
-    /* v0.2 visual refresh: original HTML IDs, events, and script preserved */
-    :root { color-scheme:dark; --bg:#0b111b;--panel:#162232;--panel2:#1e2e42;--border:#304358;--ink:#edf5ff;--muted:#acc1d6;--accent:#389bfa;--success:#63daa8; }
-    * { box-sizing:border-box; }
-    html { min-height:100%; background:var(--bg); }
-    body { margin:0; min-height:100vh; font-family:system-ui,-apple-system,Segoe UI,sans-serif; background:radial-gradient(ellipse at 50% -25%,#213f63 0,transparent 62%),var(--bg); color:var(--ink); }
-    .main { position:static; width:min(100%,900px); min-height:0; margin:0 auto; padding:28px 20px 44px; background:transparent; color:var(--ink); font:inherit; text-align:left; }
-    body > center > .main { min-height:100vh; }
-    .mv-head { width:100%; max-width:740px; margin:0 auto 22px; display:flex; justify-content:space-between; align-items:center; gap:12px; text-align:left; }
-    .mv-head-title { display:flex; gap:12px; align-items:center; }
-    .mv-logo { width:46px; height:46px; display:grid; place-items:center; border-radius:14px; background:#234970; color:#c8e5ff; font-size:24px; }
-    .mv-head strong { display:block; font-size:22px; letter-spacing:-.045em; line-height:1.2; }
-    .mv-sub { color:var(--muted); font-size:13px; font-weight:500; }
-    .mv-pill { display:inline-flex; padding:7px 11px; border:1px solid #3e5c75; background:#1b3445; color:#a4e1c5; border-radius:20px; font-size:12px; white-space:nowrap; }
-    .mv-intro { max-width:740px; margin:0 auto 14px; font-size:13px; color:var(--muted); text-align:left; }
-    body > center > .main > table { width:100%; max-width:740px; margin:0 auto; background:var(--panel); border:1px solid var(--border); border-radius:18px; border-collapse:separate; border-spacing:0; padding:10px 16px 20px; box-shadow:0 16px 45px #0004; }
-    body > center > .main > table tr:first-child td { padding:6px 10px; }
-    body > center > .main > table tr:nth-child(2) { display:none; }
-    body > center > .main > table tr:not(:first-child):not(:nth-child(2)) { border-bottom:1px solid var(--border); }
-    td { border:none; padding:10px; color:var(--ink); vertical-align:middle; }
-    th { background:#254b72; border:none; color:var(--ink); padding:11px; }
-    body > center > .main > table td:first-child { width:42%; }
-    b,label { color:var(--ink); font-size:14px; font-weight:600; font-family:inherit; }
-    select,input[type='text'],input[type='password'],input[type='number'] { background:var(--panel2); color:var(--ink); border:1px solid #45617a; border-radius:10px; font-size:15px; padding:10px 12px; min-height:43px; max-width:100%; }
-    select { width:100%; min-width:0; margin:0; height:auto; }
-    input[type='text'] { margin:0; }
-    input[type='color'] { width:100%; height:46px; margin:0; padding:3px; border:1px solid #45617a; border-radius:10px; background:var(--panel2); }
-    select:focus-visible,input:focus-visible,.btn:focus-visible,svg:focus-visible { outline:2px solid #8ccbff;outline-offset:3px; }
-    .btn { background:#277fd0; border:1px solid #4ca2eb; color:white; padding:12px 19px; border-radius:11px; font:600 14px system-ui,sans-serif; margin:5px; cursor:pointer; box-shadow:none; }
-    .btn:hover { background:#398fe0; }
-    svg { fill:#b8dcfc; background:#223750; padding:6px; border-radius:10px; box-sizing:content-box; cursor:pointer; }
-    svg:hover { fill:#fff; background:#2e5f90; }
-    #message { max-width:740px; margin:12px auto 0; padding:12px 15px; background:#1b2b3c; border:1px solid var(--border); border-radius:12px; text-align:center; }
-    .msg { color:#c3e8ff; } .errormsg { color:#ff989d; }
-    dialog { position:fixed; inset:0; width:100%; height:100%; max-width:none;max-height:none; background:var(--bg); overflow-y:auto; border:none; padding:0!important; color:var(--ink); }
-    dialog::backdrop { background:#03070de8; }
-    dialog .main { min-height:0; padding:24px 18px 55px; }
-    dialog table { background:var(--panel); border:1px solid var(--border); border-collapse:separate; border-spacing:0; max-width:100%; width:min(100%,740px); margin:10px auto; border-radius:14px; overflow:hidden; }
-    dialog td { padding:10px 12px; overflow-wrap:anywhere; }
-    dialog select { max-width:350px; }
-    dialog .btn { white-space:normal; }
-    dialog input[type='checkbox'] { accent-color:#3d9ef3; width:18px;height:18px;vertical-align:middle; }
-    #mmListView,#mmEditView { margin:0 auto;max-width:800px; text-align:center; }
-    /* #mmList remains a table; overflow is handled by .mv-table-scroll. */
-    #mmMessage { padding:12px;color:#b7e1ff; }
-    #param { width:min(100%,760px); }
-    progress { max-width:100%; }
-    @media(max-width:600px) {
-      .main { padding:18px 10px 28px; }
-      .mv-head { padding:0 6px; }
-      .mv-head strong { font-size:19px; }
-      .mv-pill { font-size:11px; }
-      body > center > .main > table { padding:8px; }
-      body > center > .main > table td { padding:9px 5px; }
-      body > center > .main > table td:first-child { width:40%; }
-      b,label { font-size:13px; }
-      .btn { padding:11px 13px;margin:4px; }
-      dialog td { padding:9px 7px; }
-      dialog input[type='text'] { width:100%; }
-    }
-
-
-    /* v0.2.1 layout corrections. No application logic or API changes. */
-    .mv-head { max-width:860px; }
-    .mv-head-title { min-width:0; }
-    .mv-logo { width:142px;min-width:142px;height:54px;padding:6px 10px;display:flex;justify-content:center;align-items:center;background:#f5f9fc;border-radius:12px;overflow:hidden; }
-    .mv-logo img { display:block;width:100%;max-height:46px;object-fit:contain; }
-    .mv-logo-fallback { color:#17406a;font-size:18px;font-weight:900;letter-spacing:.03em; }
-    .mv-intro { max-width:860px; }
-    body > center > .main > table, #message { max-width:860px; }
-    .mv-action-row { width:100%;display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:10px;margin:12px auto; }
-    .mv-action-row .btn { margin:0; }
-    .mv-reboot-row { margin:16px auto 4px; }
-    #mmListView, #mmEditView { width:100%;max-width:1100px; }
-    #mDialog .main { width:min(100%,1160px); }
-    #mDialog #mmListView > table { width:100%;max-width:none; }
-    .mv-table-scroll { width:100%;overflow-x:auto;border-radius:14px;border:1px solid var(--border);margin:14px auto; }
-    #mmList { display:table;width:100%;min-width:575px;max-width:none;margin:0;border:none;border-collapse:collapse;border-spacing:0;background:var(--panel);table-layout:auto;text-align:left; }
-    #mmList th { text-align:left; padding:14px 16px;white-space:nowrap;background:#244969; }
-    #mmList td { padding:10px 16px;border-top:1px solid #2b3b4f;vertical-align:middle;word-break:normal;overflow-wrap:normal; }
-    #mmList tr:nth-child(even) td { background:rgba(255,255,255,.025); }
-    #mmList tr:hover td { background:rgba(65,145,219,.1); }
-    #mmList td:nth-child(1) { width:18%; }
-    #mmList td:nth-child(2) { width:38%; }
-    #mmList td:nth-child(3) { width:16%; }
-    #mmList td:nth-child(4),#mmList td:nth-child(5) { width:14%;text-align:center; }
-    #mmList .btn { margin:2px;padding:9px 14px;min-width:68px; }
-    #mmList td:last-child .btn { background:#3b485e;border-color:#54647b; }
-    #mmList td:last-child .btn:hover { background:#58647a; }
-    #mDialog #mmTemplatePick { width:min(100%,440px);max-width:440px; }
-    dialog .main > table { max-width:900px; }
-    @media(max-width:650px) {
-       .mv-head { flex-wrap:wrap;gap:10px; }
-       .mv-logo { width:112px;min-width:112px;height:46px; }
-       .mv-logo-fallback { font-size:14px; }
-       .mv-head strong { font-size:19px; }
-       .mv-action-row { gap:7px; }
-       .mv-action-row .btn { flex:0 1 auto; }
-       #mmList th,#mmList td { padding:9px 10px; }
-       #mmList .btn { padding:8px 10px;min-width:57px; }
-    }
-    /* Settings dialog: consistent two-column alignment, centered and responsive. */
-    #cDialog .main > table {
-      width:min(100%,820px);
-      table-layout:fixed;
-      margin:10px auto 18px;
-    }
-    #cDialog tr > td:first-child {
-      width:37%;
-      box-sizing:border-box;
-      text-align:right;
-      padding:12px 16px;
-      vertical-align:middle;
-    }
-    #cDialog tr > td:nth-child(2) {
-      width:63%;
-      box-sizing:border-box;
-      text-align:left;
-      padding:12px 16px;
-      vertical-align:middle;
-    }
-    #cDialog tr > td:nth-child(2) input[type="text"],
-    #cDialog tr > td:nth-child(2) input[type="password"] {
-      display:block;
-      width:100%;
-      max-width:360px;
-      min-width:0;
-      box-sizing:border-box;
-      margin:0;
-    }
-    #cDialog tr > td:nth-child(2) small {
-      display:block;
-      width:100%;
-      max-width:360px;
-      box-sizing:border-box;
-      margin-top:8px;
-      line-height:1.5;
-      overflow-wrap:anywhere;
-    }
-    #cDialog tr.mv-control-top > td:first-child {
-      vertical-align:top;
-    }
-    #cDialog tr.mv-control-top > td:first-child .mv-control-label {
-      display:flex;
-      align-items:center;
-      justify-content:flex-end;
-      min-height:44px;
-      font:inherit;
-    }
-    #cDialog tr.mv-control-top > td:nth-child(2) {
-      vertical-align:top;
-    }
-    #cDialog tr.mv-control-top > td:nth-child(2) > select,
-    #cDialog tr.mv-control-top > td:nth-child(2) > #rfidResetButton {
-      margin:0;
-      min-height:44px;
-      box-sizing:border-box;
-    }
-    @media (max-width:600px) {
-      #cDialog tr.mv-control-top > td:first-child .mv-control-label {
-        min-height:0;
-        justify-content:flex-start;
-      }
-    }
-    #cDialog .mv-settings-actions { justify-content:center;margin:20px auto 10px; }
-    @media (max-width:600px) {
-      #cDialog .main > table { table-layout:auto; }
-      #cDialog tr:not(:first-child) > td {
-        display:block;
-        width:100%;
-        text-align:left;
-        padding:8px 15px;
-        box-sizing:border-box;
-      }
-      #cDialog tr:not(:first-child) > td:first-child {
-        padding-bottom:3px;
-        font-weight:600;
-      }
-      #cDialog tr:not(:first-child) > td:nth-child(2) {
-        padding-top:3px;
-        padding-bottom:14px;
-      }
-      #cDialog tr > td:nth-child(2) input[type="text"],
-      #cDialog tr > td:nth-child(2) input[type="password"],
-      #cDialog tr > td:nth-child(2) small { max-width:none; }
-    }
-  </style>
+  <link rel="stylesheet" href="/reader.css">
   <script>
     var filaments;
     var dbVersion;
@@ -464,6 +94,7 @@ static const char indexData[] PROGMEM = R"==(<!DOCTYPE html>
       return new Response(cs.readable).arrayBuffer();
     };
     function sendData() {
+      const epoch = nextTagAction();
       document.getElementById("message").innerHTML = "<label class=\"msg\">Saving spool settings...</label>";
       var materialBrand = document.getElementById("materialBrand").value;
       var materialType = document.getElementById("materialType").value;
@@ -477,12 +108,15 @@ static const char indexData[] PROGMEM = R"==(<!DOCTYPE html>
       localStorage.setItem("materialColor", materialColor);
       xhrRetry("POST", "/spooldata", postdata, "application/x-www-form-urlencoded",
         function () {
+          if (epoch !== tagEpoch) return;
           document.getElementById("message").innerHTML = "<label class=\"msg\">Spool settings saved</label>";
           setTimeout(function () {
+          if (epoch !== tagEpoch) return;
             document.getElementById("message").innerHTML = "<label class=\"msg\">&nbsp;</label>";
           }, 5000);
         },
         function (xhr, reason) {
+          if (epoch !== tagEpoch) return;
           document.getElementById("message").innerHTML = "<label class=\"errormsg\">Error: " + reason + "</label>";
         }
       );
@@ -552,6 +186,7 @@ static const char indexData[] PROGMEM = R"==(<!DOCTYPE html>
       xhr.send();
     }
     function saveConf() {
+      const epoch = tagEpoch;
       if (document.getElementById("ap_enabled").value != "on" && document.getElementById("wifi_ssid").value == "") {
         alert("Set a WiFi network before disabling the Access Point, or you may lose access to this device.");
         return;
@@ -559,36 +194,96 @@ static const char indexData[] PROGMEM = R"==(<!DOCTYPE html>
       var postdata = "ap_ssid=" + document.getElementById("ap_ssid").value + "&ap_pass=" + document.getElementById("ap_pass").value + "&wifi_ssid=" + document.getElementById("wifi_ssid").value + "&wifi_pass=" + document.getElementById("wifi_pass").value + "&wifi_host=" + document.getElementById("wifi_host").value + "&printer_host=" + document.getElementById("printer_host").value + "&printer_pass=" + encodeURIComponent(document.getElementById("printer_pass").value) + (document.getElementById("ap_enabled").value != "off" ? "&ap_enabled=1" : "") + (document.getElementById("ap_enabled").value == "auto" ? "&ap_auto=1" : "") + "&submit";
       xhrRetry("POST", "/config", postdata, "application/x-www-form-urlencoded",
         function () {
+          if (epoch !== tagEpoch) return;
           dialog.close();
           document.getElementById("message").innerHTML = "<label class=\"msg\">Config settings saved</label>";
           setTimeout(function () {
+          if (epoch !== tagEpoch) return;
             document.getElementById("message").innerHTML = "<label class=\"msg\">&nbsp;</label>";
           }, 5000);
         },
         function (xhr, reason) {
+          if (epoch !== tagEpoch) return;
           document.getElementById("message").innerHTML = "<label class=\"errormsg\">Error saving config: " + reason + "</label>";
         }
       );
     }
     var readPollTimer = null;
-    function armWriteTag() {
-      if (readPollTimer) { clearInterval(readPollTimer); readPollTimer=null; }
-      fetch("/writetag",{method:"POST"}).then(async r=>{
-        let msg=await r.text();if(!r.ok)throw Error(msg);
-        document.getElementById("message").textContent="Present tag to WRITE (one operation only)";
-      }).catch(e=>document.getElementById("message").textContent=e.message);
+    let tagEpoch = 0, writePollTimer = null, pendingWrite = false;
+    function nextTagAction() {
+      clearTimeout(writePollTimer);
+      clearInterval(readPollTimer);
+      readPollTimer = writePollTimer = null;
+      pendingWrite = false;
+      return ++tagEpoch;
     }
-    function cancelTagAction() {
-      if(readPollTimer){clearInterval(readPollTimer);readPollTimer=null;}
-      fetch("/canceltag",{method:"POST"}).then(()=>{
-        document.getElementById("message").textContent="Tag operation cancelled - passive scanning active";
-      });
+    function tagMessage(text) {
+      document.getElementById("message").textContent = text;
+    }
+    const unknownWrite = "Write status unknown. The reader may still be armed. Remove the tag, cancel and read it back before retrying.";
+    async function pollWriteResult(id, epoch, failures = 0) {
+      if (epoch !== tagEpoch) return;
+      try {
+        const res = await fetch("/writeresult?id=" + encodeURIComponent(id),
+          {cache:"no-store",signal:AbortSignal.timeout(4000)});
+        const result = await res.text();
+        if (epoch !== tagEpoch) return;
+        if (!res.ok && res.status !== 404) throw Error();
+        if (res.ok && result === "waiting") {
+          tagMessage("Present tag to WRITE (one operation only)");
+          writePollTimer = setTimeout(() => pollWriteResult(id, epoch), 650);
+          return;
+        }
+        pendingWrite = false;
+        const messages = {
+          complete:"Write complete. Remove the tag. Use Read Tag to verify.",
+          failed:"Write failed. Remove the tag and use Read Tag to check it.",
+          cancelled:"Write cancelled."
+        };
+        tagMessage((res.ok && messages[result]) || unknownWrite);
+      } catch {
+        if (epoch !== tagEpoch) return;
+        tagMessage("Checking write status… Keep other tags away.");
+        if (failures < 3)
+          writePollTimer = setTimeout(() => pollWriteResult(id, epoch, failures+1), 1200);
+        else tagMessage(unknownWrite);
+      }
+    }
+    async function armWriteTag() {
+      if (pendingWrite) return;
+      const epoch = nextTagAction();
+      pendingWrite = true;
+      tagMessage("Waiting for reader…");
+      try {
+        const res = await fetch("/writetag",{method:"POST",signal:AbortSignal.timeout(6000)});
+        const msg = await res.text();
+        if (epoch !== tagEpoch) return;
+        if (!res.ok) { pendingWrite = false; tagMessage(msg); return; }
+        const id = res.headers.get("X-Write-ID");
+        if (!id) { tagMessage(unknownWrite); return; }
+        tagMessage("Present tag to WRITE (one operation only)");
+        await pollWriteResult(id, epoch);
+      } catch {
+        if (epoch === tagEpoch) tagMessage(unknownWrite);
+      }
+    }
+    async function cancelTagAction() {
+      const epoch = nextTagAction();
+      try {
+        const res = await fetch("/canceltag",{method:"POST",signal:AbortSignal.timeout(5000)});
+        if (!res.ok) throw Error();
+        if (epoch === tagEpoch) tagMessage("Reader returned to passive scanning. Completed writes are unchanged.");
+      } catch {
+        if (epoch === tagEpoch) tagMessage("Could not confirm cancellation. Keep tags away and check the reader.");
+      }
     }
 
     function armReadTag() {
+      const epoch = nextTagAction();
       document.getElementById("message").innerHTML = "<label class=\"msg\">Present a tag to read it...</label>";
       var xhr = new XMLHttpRequest();
       xhr.onreadystatechange = function () {
+          if (epoch !== tagEpoch) return;
         if (this.readyState == 4) {
           if (this.status == 200) {
             if (readPollTimer) clearInterval(readPollTimer);
@@ -611,8 +306,10 @@ static const char indexData[] PROGMEM = R"==(<!DOCTYPE html>
       return null;
     }
     function pollReadResult() {
+      const epoch = tagEpoch;
       var xhr = new XMLHttpRequest();
       xhr.onreadystatechange = function () {
+          if (epoch !== tagEpoch) return;
         if (this.readyState == 4 && this.status == 200) {
           var r;
           try { r = JSON.parse(this.responseText); } catch (e) { return; }
@@ -639,6 +336,7 @@ static const char indexData[] PROGMEM = R"==(<!DOCTYPE html>
           document.getElementById("message").innerHTML = "<label class=\"msg\">Read tag " + r.tagId +
             (r.printerType ? " (written by: " + r.printerType + ")" : "") + "</label>";
           setTimeout(function () {
+          if (epoch !== tagEpoch) return;
             document.getElementById("message").innerHTML = "<label class=\"msg\">&nbsp;</label>";
           }, 6000);
         }
@@ -713,18 +411,14 @@ static const char indexData[] PROGMEM = R"==(<!DOCTYPE html>
     }
     var matDbObj = null;
     var currentEditIndex = -1;
+    let readerSaveQueue=Promise.resolve();
     function persistLocal() {
-      // Sent as a file upload (not a raw JSON body) so the ESP8266 can
-      // write it to flash in chunks as it arrives, instead of needing to
-      // hold the whole ~300KB+ file in RAM first.
-      var blob = new Blob([jsonDb], { type: "application/json" });
-      var formData = new FormData();
-      formData.append("file", blob, "material_database.json");
-      xhrRetry("POST", "/savedb", formData, null,
-        function () { /* saved silently, callers already show their own message */ },
-        function (xhr, reason) { mmMsg("Local save failed: " + reason, true); },
-        { timeoutMs: 30000 }
-      );
+      const content=jsonDb;
+      readerSaveQueue=readerSaveQueue.then(async()=>{
+        await transferText('/savedb',{method:'POST',body:await readerDbForm(content)});
+        const saved=await transferText('/material_database.json');
+        if(!sameDb(JSON.parse(content),JSON.parse(saved.text))) throw Error('Reader save not verified.');
+      }).catch(e=>alert('Local save failed · '+e.message));
     }
     function mmMsg(text, isError) {
       document.getElementById("mmMessage").innerHTML =
@@ -746,6 +440,7 @@ static const char indexData[] PROGMEM = R"==(<!DOCTYPE html>
       return "";
     }
     function openMaterialManager() {
+      refreshBackupStatus();
       if (!jsonDb) {
         mmMsg("Database not loaded yet", true);
         return;
@@ -763,6 +458,9 @@ static const char indexData[] PROGMEM = R"==(<!DOCTYPE html>
     function renderMaterialList() {
       var rows = "<tr><th>Brand</th><th>Name</th><th>Type</th><th></th><th></th></tr>";
       var list = matDbObj.result.list;
+      const target=document.getElementById('pushMaterial');
+      target.replaceChildren(new Option('Choose what to push…',''),new Option('Whole database (merge all local materials)','all'));
+      for(const {base:b} of list) target.add(new Option('#'+b.id+' · '+b.brand+' '+b.name,b.id));
       var templateOpts = "<option value=\"-1\">-- Blank --</option>";
       for (var i = 0; i < list.length; i++) {
         var b = list[i].base;
@@ -784,7 +482,7 @@ static const char indexData[] PROGMEM = R"==(<!DOCTYPE html>
       persistLocal();
       loadVendors();
       renderMaterialList();
-      mmMsg("Deleted. Remember to Push to Printer to make this live.", false);
+      mmMsg("Deleted locally. Printer records are never deleted by push.", false);
     }
     function newMaterialItem() {
       // Clone the picked existing item as a starting template (full kvParam
@@ -801,7 +499,9 @@ static const char indexData[] PROGMEM = R"==(<!DOCTYPE html>
       template.base.name = "";
       editMaterialItem(-1, template);
     }
+    let selectedTemplate;
     function editMaterialItem(i, newItemTemplate) {
+      selectedTemplate=newItemTemplate;
       currentEditIndex = i;
       var item = i >= 0 ? matDbObj.result.list[i] : newItemTemplate;
       var b = item.base;
@@ -850,8 +550,7 @@ static const char indexData[] PROGMEM = R"==(<!DOCTYPE html>
       document.getElementById("mmListView").style.display = "block";
     }
     function saveMaterialEdit() {
-      var item = currentEditIndex >= 0 ? matDbObj.result.list[currentEditIndex] :
-        JSON.parse(JSON.stringify(matDbObj.result.list.length > 0 ? matDbObj.result.list[0] : { base: {}, kvParam: {} }));
+      const item=JSON.parse(JSON.stringify(currentEditIndex>=0 ? matDbObj.result.list[currentEditIndex] : selectedTemplate));
       var b = item.base;
       b.id = document.getElementById("base_id").value;
       b.brand = document.getElementById("base_brand").value;
@@ -904,7 +603,12 @@ static const char indexData[] PROGMEM = R"==(<!DOCTYPE html>
       var keys = Object.keys(item.kvParam || {});
       for (var k = 0; k < keys.length; k++) {
         var el = document.getElementById("kv_" + keys[k]);
-        if (el) item.kvParam[keys[k]] = el.value;
+        if (el) {
+          if(typeof item.kvParam[keys[k]]==='boolean'){
+            if(!['true','false'].includes(el.value)) return alert('Use true or false for '+keys[k]);
+            item.kvParam[keys[k]]=el.value==='true';
+          } else item.kvParam[keys[k]]=el.value;
+        }
       }
       if (currentEditIndex >= 0) {
         matDbObj.result.list[currentEditIndex] = item;
@@ -929,87 +633,279 @@ static const char indexData[] PROGMEM = R"==(<!DOCTYPE html>
     function pushAgentBase() {
       return window.location.protocol + "//" + window.location.hostname + ":8081";
     }
-    function syncLiveFromPrinter(statusTarget) {
-      // Show results in whichever database dialog initiated this shared sync.
-      function reportSyncStatus(message, isError) {
-        if (statusTarget === "dstatus") {
-          var el = document.getElementById("dstatus");
-          el.textContent = message;
-          el.style.color = isError ? "#df3840" : "";
-        } else {
-          mmMsg(message, isError);
-        }
+    // Printer transfer guard. Compare JSON values without depending on object key order.
+    async function readerDbForm(text) {
+      const raw=new Blob([text],{type:'application/json'});
+      let file=raw;
+      if(typeof CompressionStream==='function') {
+        const stream=raw.stream().pipeThrough(new CompressionStream('gzip'));
+        const packed=await new Response(stream).blob();
+        if(packed.size<raw.size) file=packed;
       }
-      if (!document.getElementById("printer_host").value) { reportSyncStatus("Set the printer host in settings first", true); return; }
-      reportSyncStatus("Syncing live database from printer...", false);
-      fetchRetry(pushAgentBase() + "/getdb", {},
-        function (res, text) {
-          if (text.indexOf('"kvParam":') === -1) { reportSyncStatus("Sync failed: unexpected response", true); return; }
-          jsonDb = text;
-          matDbObj = JSON.parse(jsonDb);
-          persistLocal();
+      const form=new FormData();
+      form.append('file',file,file===raw?'material_database.json':'material_database.json.gz');
+      return form;
+    }
+    let transferBusy=false, printerBaseline=null;
+    const dbEl=id=>document.getElementById(id);
+    const sameDb=(a,b)=>a===b || (!!a && !!b && typeof a==='object' && typeof b==='object' &&
+      Array.isArray(a)===Array.isArray(b) && Object.keys(a).length===Object.keys(b).length &&
+      Object.keys(a).every(k=>Object.hasOwn(b,k) && sameDb(a[k],b[k])));
+    function checkedDb(text) {
+      const db=JSON.parse(text), result=db?.result, list=result?.list;
+      if(db?.code!==0 || !Array.isArray(list) || !list.length || result.count!==list.length ||
+         typeof result.version!=='string' || !result.version.trim()) throw Error('Invalid database header, version or count.');
+      const ids=new Set();
+      for(const row of list) {
+        const b=row?.base, k=row?.kvParam;
+        const fail=why=>{throw Error('Material #'+(b?.id||'?')+' · '+why);};
+        if(typeof b?.id!=='string'||!/^\d{5}$/.test(b.id)||ids.has(b.id)) fail('Invalid or duplicate ID.');
+        ids.add(b.id);
+        if(![b.brand,b.name,b.meterialType,row.printerIntName,row.engineVersion].every(
+          x=>typeof x==='string' && x.trim() && !/[<>"\x00-\x1f]/.test(x)) ||
+          !Array.isArray(row.nozzleDiameter)||!row.nozzleDiameter.length||
+          !row.nozzleDiameter.every(x=>typeof x==='string' && Number(x)>0) ||
+          typeof b.diameter!=='string'||!(Number(b.diameter)>0) ||
+          !Number.isFinite(b.density)||b.density<=0 ||
+          !Number.isInteger(b.minTemp)||!Number.isInteger(b.maxTemp)||b.minTemp<=0||b.maxTemp<b.minTemp ||
+          !Array.isArray(b.colors)||!b.colors.length||!b.colors.every(c=>/^#[a-f0-9]{6}$/i.test(c)) ||
+          !['isSupport','isSoluble'].every(x=>typeof b[x]==='boolean') ||
+          !'rank costPerMeter weightPerMeter shrinkageRate softeningTemp dryingTemp dryingTime'.split(' ').every(x=>Number.isFinite(b[x])))
+          fail('Incomplete base, printer, colour or temperature data.');
+        if(!k || Array.isArray(k) || !Object.entries(k).every(([key,v])=>/^[a-zA-Z0-9_]+$/.test(key) &&
+          (typeof v==='string'||typeof v==='boolean')) ||
+          !'activate_chamber_temp_control chamber_temperature complete_print_exhaust_fan_speed cool_plate_temp cool_plate_temp_initial_layer during_print_exhaust_fan_speed enable_pressure_advance eng_plate_temp eng_plate_temp_initial_layer epoxy_resin_plate_temp epoxy_resin_plate_temp_initial_layer fan_cooling_layer_time fan_max_speed fan_min_speed filament_cost filament_density filament_deretraction_speed filament_flow_ratio filament_max_volumetric_speed filament_retract_before_wipe filament_retract_lift_above filament_retract_lift_below filament_retract_lift_enforce filament_retract_restart_extra filament_retract_when_changing_layer filament_retraction_length filament_retraction_minimum_travel filament_retraction_speed filament_type filament_vendor filament_wipe_distance filament_z_hop filament_z_hop_types hot_plate_temp hot_plate_temp_initial_layer inherits material_flow_temp_graph nozzle_temperature nozzle_temperature_initial_layer nozzle_temperature_range_high nozzle_temperature_range_low overhang_fan_speed overhang_fan_threshold pressure_advance reduce_fan_stop_start_freq slow_down_layer_time slow_down_min_speed temperature_vitrification textured_plate_temp textured_plate_temp_initial_layer'.split(' ').every(x=>Object.hasOwn(k,x)) ||
+          !['filament_density','nozzle_temperature','nozzle_temperature_initial_layer','nozzle_temperature_range_low','nozzle_temperature_range_high'].every(x=>Number.isFinite(+k[x]) && +k[x]>0) ||
+          +k.nozzle_temperature_range_low>+k.nozzle_temperature_range_high || !k.filament_type)
+          fail('Missing or invalid slicer settings.');
+      }
+      return db;
+    }
+    function reviewMaterial(list,row,old,prior) {
+      const id=row.base.id;
+      if(old && (!prior || !sameDb(old,prior))) throw Error('ID conflict or changed printer record. Back up local edits, sync and reapply them.');
+      if(!old && (prior || !/^9\d{4}$/.test(id))) throw Error('Deleted or reserved ID. Create a new custom material.');
+      const b=row.base;
+      if(list.some(r=>r!==old && ['brand','name'].every(k=>r.base[k].trim().toLowerCase()===b[k].trim().toLowerCase())))
+        throw Error('Duplicate brand and product. Check the existing material.');
+      const keys=obj=>Object.keys(obj).sort().join('|');
+      const template=(old?[old]:list).find(t=>t.base.meterialType===b.meterialType &&
+        t.base.diameter===b.diameter && t.engineVersion===row.engineVersion &&
+        t.printerIntName===row.printerIntName && sameDb(t.nozzleDiameter,row.nozzleDiameter) &&
+        keys(t)===keys(row) && keys(t.base)===keys(b) && keys(t.kvParam)===keys(row.kvParam) &&
+        Object.keys(t.kvParam).every(k=>typeof t.kvParam[k]===typeof row.kvParam[k]));
+      if(!template) throw Error('No matching live template structure, material type, diameter or printer.');
+      const k=row.kvParam;
+      if(!/^\d+(?:\.\d+)?$/.test(k.pressure_advance) || !Number.isFinite(+k.pressure_advance) ||
+         !Number.isFinite(+b.diameter) || (k.filament_diameter && +k.filament_diameter!==+b.diameter) ||
+         !['nozzle_temperature','nozzle_temperature_initial_layer','nozzle_temperature_range_low','nozzle_temperature_range_high'].every(key=>/^\d+$/.test(k[key])) ||
+         ![b.minTemp,b.maxTemp,+k.nozzle_temperature,+k.nozzle_temperature_initial_layer,+k.nozzle_temperature_range_high].every(t=>t<=Math.max(...list.map(r=>Math.max(r.base.maxTemp,+r.kvParam.nozzle_temperature_range_high)))))
+        throw Error('Check pressure advance, diameter and nozzle settings against the printer catalogue.');
+      const lines=[(old?'Update':'Add')+' #'+id+' · '+b.brand+' '+b.name+' · '+b.meterialType,
+        'Printer '+row.printerIntName+' · '+b.diameter+' mm · '+b.minTemp+'–'+b.maxTemp+' °C · '+b.density+' g/cm³',
+        'Slicer range '+row.kvParam.nozzle_temperature_range_low+'–'+row.kvParam.nozzle_temperature_range_high+' °C · density '+row.kvParam.filament_density,
+        old?'Changes from live record':'Differences from compatible live record #'+template.base.id];
+      for(const section of ['base','kvParam']) for(const key of Object.keys(row[section]))
+        if(!sameDb(template[section][key],row[section][key]))
+          lines.push(section+'.'+key+'  '+JSON.stringify(template[section][key])+' → '+JSON.stringify(row[section][key]));
+      if(!old) lines.push('Full new record',JSON.stringify(row,null,2));
+      return lines.join('\n');
+    }
+    function planMaterial(live,local,id,baseline) {
+      const all=id==='all', list=live.result.list;
+      const selected=local.result.list.filter(r=>all || r.base.id===id);
+      if(!selected.length) throw Error('Choose one material or the whole database.');
+      const merged={...live,result:{...live.result,list:[...list]}};
+      const result=merged.result, changes=[], details=[], preserved=[];
+      let added=0;
+      for(const row of selected) {
+        const key=row.base.id, index=list.findIndex(r=>r.base.id===key);
+        const old=list[index], prior=baseline?.result.list.find(r=>r.base.id===key);
+        if(old && sameDb(old,row)) continue;
+        // A change on the printer alone is not an instruction to undo it.
+        if(all && prior && sameDb(prior,row)) { preserved.push('#'+key); continue; }
+        try { details.push(reviewMaterial(list,row,old,prior)); }
+        catch(e) { throw Error('#'+key+' · '+e.message); }
+        if(old) result.list[index]=row;
+        else { result.list.push(row); added++; }
+        changes.push(key);
+      }
+      if(!changes.length) throw Error(preserved.length?'No local changes. Preserved printer changes for '+preserved.join(', '):'Already identical. Nothing to push.');
+      // Two simultaneous additions may duplicate one another even though
+      // neither product was present in the original printer database.
+      for(const row of result.list) {
+        if(!changes.includes(row.base.id)) continue;
+        if(result.list.some(other=>other!==row && ['brand','name'].every(k=>
+          other.base[k].trim().toLowerCase()===row.base[k].trim().toLowerCase())))
+          throw Error('Duplicate brand and product for #'+row.base.id+'. Nothing uploaded.');
+      }
+      result.count=result.list.length;
+      result.version='9876543210';
+      const body=JSON.stringify(merged);
+      checkedDb(body);
+      const summary=[all?'Whole database · merge':'Single material',
+        added+' added · '+(changes.length-added)+' updated · '+(result.count-changes.length)+' unchanged · 0 deleted',
+        'Count '+list.length+' → '+result.count+' · version '+live.result.version+' → '+result.version,
+        preserved.length?'Keeping newer printer changes for '+preserved.join(', '):'',
+        'Check inherited settings before confirming.'].filter(Boolean).join('\n');
+      return {body,changes,preview:[summary,...details].join('\n\n')};
+    }
+    async function transferText(url,options={}) {
+      const res=await fetch(url,{cache:'no-store',redirect:'error',signal:AbortSignal.timeout(60000),...options});
+      const text=await res.text();
+      if(!res.ok) throw Error(text.slice(0,220)||'HTTP '+res.status);
+      return {text,ticket:res.headers.get('X-Review')};
+    }
+    function syncReview(local,live,host) {
+      const rows=new Map(live.result.list.map(row=>[row.base.id,row]));
+      const removed=[],changed=[];
+      for(const row of local.result.list){
+        const {id,brand,name}=row.base, next=rows.get(id);
+        if(!sameDb(row,next)) (next?changed:removed).push('#'+id+' '+brand+' '+name);
+        rows.delete(id);
+      }
+      return {loss:removed.length+changed.length,description:[
+        'Copy '+live.result.count+' materials from '+host+' to the reader? The printer stays unchanged.',
+        'New on reader: '+rows.size,
+        'Removed from reader: '+removed.length,...removed,
+        'Replaced on reader: '+changed.length,...changed,
+        'Cancel and push any reader changes you want to keep first.'
+      ].join('\n')};
+    }
+    function reviewTransfer(description,button,backup,reader=false,loss=0) {
+      const check=dbEl('transferLoss'), confirm=dbEl('transferConfirm');
+      check.parentElement.hidden=!loss;
+      check.checked=false;
+      confirm.disabled=!!loss;
+      check.onchange=()=>{confirm.disabled=!!loss&&!check.checked;};
+      dbEl('transferDownload').textContent=reader?'Download current reader database':'Download current printer database';
+      const modal=dbEl('transferReview');
+      dbEl('transferDescription').textContent=description;
+      dbEl('transferConfirm').textContent=button;
+      const url=URL.createObjectURL(new Blob([backup],{type:'application/json'}));
+      dbEl('transferDownload').href=url;
+      modal.returnValue='';
+      modal.showModal();
+      return new Promise(resolve=>{modal.onclose=()=>{
+        URL.revokeObjectURL(url);
+        resolve(modal.returnValue==='confirm' && (!loss||check.checked));
+      };});
+    }
+    async function guardedTransfer(push,statusTarget) {
+      if(transferBusy) return;
+      const host=dbEl('printer_host').value.trim(), base=pushAgentBase(), initial=jsonDb;
+      const report=(s,error=false)=>{
+        const node=dbEl(statusTarget==='dstatus'?'dstatus':'mmMessage');
+        node.textContent=s;
+        node.style.color=error?'#ff928a':'';
+        node.scrollIntoView({block:'nearest'});
+      };
+      if(!host) return report('Set the printer host in settings first.',true);
+      const id=dbEl('pushMaterial').value, reboot=push && dbEl('mmReboot').checked;
+      if(push && !id) return report('Select a material or the whole database first.',true);
+      transferBusy=true;
+      let sent=false, verified=false, saving=false;
+      try {
+        report(push?'Re-checking live database before push…':'Syncing live database from printer…');
+        const raw=await transferText(base+'/getdb'+(push?'?review=1':''));
+        const live=checkedDb(raw.text);
+        const unchanged=async()=>{
+          const disk=await transferText('/material_database.json');
+          if(dbEl('printer_host').value.trim()!==host || initial!==jsonDb || !sameDb(JSON.parse(disk.text),JSON.parse(initial)))
+            throw Error('Reader or target changed. Reload and review again.');
+        };
+        await unchanged();
+        if(!push){
+          if(!sameDb(live,JSON.parse(initial))){
+            const review=syncReview(JSON.parse(initial),live,host);
+            if(!await reviewTransfer(review.description,'Replace reader database',initial,true,review.loss))
+              return report('Sync cancelled.');
+            await unchanged();
+            const fresh=await transferText(base+'/getdb');
+            if(!sameDb(live,checkedDb(fresh.text))) throw Error('Printer changed during review.');
+            await unchanged();
+            // Retain a recoverable copy even if the reader disconnects mid-save.
+            try { localStorage.setItem('cfs.preSync',initial); }
+            catch { throw Error('Cannot save a backup in this browser. Reader unchanged.'); }
+            if(localStorage.getItem('cfs.preSync')!==initial) throw Error('Browser backup failed.');
+            refreshBackupStatus();
+            const form=await readerDbForm(raw.text);
+            saving=true;
+            await transferText('/savedb',{method:'POST',body:form});
+            if(!sameDb(live,checkedDb((await transferText('/material_database.json')).text))) throw Error('Reader readback mismatch.');
+          }
+          jsonDb=raw.text;
+          matDbObj=JSON.parse(jsonDb);
+          printerBaseline={host,db:live};
           loadVendors();
           renderMaterialList();
-          reportSyncStatus("Synced live database from printer.", false);
-        },
-        function (res, reason) { reportSyncStatus("Sync failed: " + reason, true); },
-        { timeoutMs: 30000, maxRetries: 2 }
-      );
-    }
-    function pushToPrinter() {
-      if (!document.getElementById("printer_host").value) { mmMsg("Set the printer host in settings first", true); return; }
-      var reboot = document.getElementById("mmReboot").checked;
-      if (!confirm("Push the edited database to the printer" + (reboot ? " and reboot it" : "") + "?")) return;
-
-      // Never push whatever's sitting in the browser's local copy as-is -
-      // it may be stale relative to the printer if entries were added or
-      // changed there since the last sync (e.g. via the Android app).
-      // Always re-fetch the live database right before pushing and merge
-      // this session's edits onto it, so nothing that exists live but
-      // isn't in the local copy ever gets silently dropped.
-      mmMsg("Re-checking live database before push...", false);
-      var localEdits = matDbObj.result.list;
-      fetchRetry(pushAgentBase() + "/getdb", {},
-        function (res, text) {
-          if (text.indexOf('"kvParam":') === -1) { mmMsg("Push aborted: unexpected response re-fetching live database", true); return; }
-          var freshObj = JSON.parse(text);
-          var freshList = freshObj.result.list;
-          var freshIndexById = {};
-          for (var i = 0; i < freshList.length; i++) {
-            freshIndexById[freshList[i].base.id] = i;
+          return report('Synced and verified '+live.result.count+' printer materials.');
+        }
+        if(!raw.ticket) throw Error('Missing reader review ticket. Check firmware.');
+        const plan=planMaterial(live,checkedDb(initial),id,printerBaseline?.host===host?printerBaseline.db:null);
+        if(!await reviewTransfer('Target '+host+' · verified backup required before replacement.\n'+
+          (reboot?'Reboot after verified readback.\n':'')+plan.preview,id==='all'?'Confirm whole database merge ('+plan.changes.length+' changes)':'Confirm push of #'+id,raw.text))
+          return report('Push aborted. No upload requested.');
+        await unchanged();
+        const query='?ticket='+encodeURIComponent(raw.ticket);
+        report('Pushing merged database · verifying backup and file…');
+        sent=true;
+        await transferText(base+'/pushdb'+query,{method:'POST',headers:{'Content-Type':'text/plain'},body:plan.body});
+        const readback=checkedDb((await transferText(base+'/getdb')).text);
+        if(!sameDb(JSON.parse(plan.body),readback)) throw Error('Printer readback mismatch.');
+        verified=true;
+        if(printerBaseline?.host===host){
+          const rows=printerBaseline.db.result.list;
+          for(const key of plan.changes){
+            const updated=readback.result.list.find(r=>r.base.id===key);
+            const i=rows.findIndex(r=>r.base.id===key);
+            if(i<0) rows.push(updated); else rows[i]=updated;
           }
-          var added = 0, updated = 0;
-          for (var j = 0; j < localEdits.length; j++) {
-            var id = localEdits[j].base.id;
-            if (freshIndexById.hasOwnProperty(id)) {
-              freshList[freshIndexById[id]] = localEdits[j];
-              updated++;
-            } else {
-              freshList.push(localEdits[j]);
-              added++;
-            }
-          }
-          freshObj.result.count = freshList.length;
-          // Same sentinel as the direct-save path above - see that
-          // comment for why a plain timestamp isn't enough here.
-          freshObj.result.version = "9876543210";
-          jsonDb = JSON.stringify(freshObj, null, 2);
-          matDbObj = freshObj;
-          persistLocal();
-          renderMaterialList();
-
-          mmMsg("Pushing merged database (" + added + " added, " + updated + " updated, " + freshList.length + " total)...", false);
-          fetchRetry(pushAgentBase() + "/pushdb" + (reboot ? "?reboot=1" : ""),
-            { method: "POST", headers: { "Content-Type": "text/plain" }, body: jsonDb },
-            function (res2, text2) { mmMsg("Pushed to printer: " + text2, false); },
-            function (res2, reason2) { mmMsg("Push failed: " + reason2, true); },
-            { timeoutMs: 30000, maxRetries: 2 }
-          );
-        },
-        function (res, reason) { mmMsg("Push aborted: could not re-fetch live database first (" + reason + ")", true); },
-        { timeoutMs: 30000, maxRetries: 2 }
-      );
+          printerBaseline.db.result.count=rows.length;
+        }
+        if(reboot) await transferText(base+'/verified-reboot'+query,{method:'POST'});
+        report('Pushed and verified '+(id==='all'?plan.changes.length+' changes':'#'+id)+' and all other records.'+(reboot?' Reboot requested.':''));
+      } catch(e) {
+        report((verified?'Pushed and verified. Reboot unconfirmed. ':sent?'Push failed or unconfirmed. Check the live file and .cfs.bak before retrying. ':push?'Push aborted. ':saving?'Sync failed. Reload and check reader storage. ':'Sync failed. ')+e.message,true);
+      } finally {transferBusy=false;}
     }
+    async function downloadPrinterDb(){
+      if(transferBusy) return;
+      const host=dbEl('printer_host').value.trim();
+      if(!host) return mmMsg('Set the printer host in Settings first.',true);
+      transferBusy=true;
+      try {
+        mmMsg('Reading printer database…');
+        const raw=await transferText(pushAgentBase()+'/getdb');
+        checkedDb(raw.text);
+        downloadSnapshot(raw.text,'printer_material_database.json');
+        mmMsg('Printer download started. Both databases are unchanged.');
+      } catch(e) { dbEl('mmMessage').textContent='Printer download failed. '+e.message; }
+      finally {transferBusy=false;}
+    }
+    function refreshBackupStatus(){
+      let data=null;
+      try { data=localStorage.getItem('cfs.preSync'); } catch {}
+      dbEl('previousBackup').disabled=!data;
+      dbEl('backupHint').textContent=data
+        ? 'Previous backup is the reader copy saved in this browser before replacement.'
+        : 'No previous backup in this browser. Download a current copy directly from either device.';
+      return data;
+    }
+    function saveSyncBackup() {
+      const data=refreshBackupStatus();
+      if(!data) return mmMsg('No previous sync backup in this browser.',true);
+      downloadSnapshot(data,'reader_before_sync.json');
+    }
+    function downloadSnapshot(data,filename) {
+      const link=document.createElement('a');
+      link.href=URL.createObjectURL(new Blob([data],{type:'application/json'}));
+      link.download=filename;
+      link.click();
+      setTimeout(()=>URL.revokeObjectURL(link.href),30000);
+    }
+    function syncLiveFromPrinter(statusTarget){return guardedTransfer(false,statusTarget);}
+    function pushToPrinter(){return guardedTransfer(true);}
     function loadDbUpdate() {
       document.getElementById("dDialog").showModal();
       document.activeElement.blur();
@@ -1060,7 +956,9 @@ static const char indexData[] PROGMEM = R"==(<!DOCTYPE html>
     }
     function uploadFile() {
       if (!file || !file.name.toLowerCase().endsWith(".bin")) return;
-      if (!confirm("Install this %BOARD_NAME% application firmware? The reader will reboot after a successful update. Back up settings first.")) return;
+      const board=document.getElementById("readerBoard").textContent;
+      if (!board) return alert("Board details unavailable. Reload the page before updating firmware.");
+      if (!confirm("Install this " + board + " application firmware? The reader will reboot after a successful update. Back up settings first.")) return;
       var button = document.getElementById("upload");
       var select = document.getElementById("btnsel");
       var status = document.getElementById("status");
@@ -1095,8 +993,8 @@ static const char indexData[] PROGMEM = R"==(<!DOCTYPE html>
       formData.append("fwfile", file);
       xhr.send(formData);
     }
-    function downloadCurrentDb() {
-      const status = document.getElementById("dstatus");
+    function downloadCurrentDb(target="dstatus") {
+      const status = document.getElementById(target);
       status.style.color = "";
       status.textContent = "Preparing local database download...";
       // Read the reader's current LittleFS database, not the printer DB or a
@@ -1178,7 +1076,7 @@ static const char indexData[] PROGMEM = R"==(<!DOCTYPE html>
             <img src="https://commons.wikimedia.org/wiki/Special:Redirect/file/CREALITY_LOGO.png?width=330" alt="Creality" onerror="this.style.display='none';this.nextElementSibling.style.display='block';">
             <span class="mv-logo-fallback" style="display:none">CREALITY</span>
           </span>
-          <div><strong>CFS RFID</strong><span class="mv-sub">Filament manager - %BOARD_NAME% - FW: %FW_VERSION%</span></div>
+          <div><strong>CFS RFID</strong><span class="mv-sub">Filament manager - <span id="readerBoard"></span> - FW: <span id="readerVersion"></span></span></div>
         </div>
       </header>
       <p class="mv-intro">Select and apply filament settings, or read an existing CFS tag. Manage templates and printer synchronisation under Settings &gt; Material Database.</p>
@@ -1203,14 +1101,42 @@ static const char indexData[] PROGMEM = R"==(<!DOCTYPE html>
           </td>
           <td>
             <br>
-            <label style="display: block;text-align: right;">
-              <svg xmlns="http://www.w3.org/2000/svg" height="32px" viewBox="0 0 24 24" width="32px"
-                onClick="openConf();">
+            <div class="mv-tools">
+              <button type="button" aria-label="Settings" title="Settings" aria-haspopup="dialog" onclick="openConf()">
+                <svg xmlns="http://www.w3.org/2000/svg" height="32px" viewBox="0 0 24 24" width="32px"
+                aria-hidden="true">
                 <path d="M0,0h24v24H0V0z" fill="none" />
                 <path
                   d="M19.14,12.94c0.04-0.3,0.06-0.61,0.06-0.94c0-0.32-0.02-0.64-0.07-0.94l2.03-1.58c0.18-0.14,0.23-0.41,0.12-0.61 l-1.92-3.32c-0.12-0.22-0.37-0.29-0.59-0.22l-2.39,0.96c-0.5-0.38-1.03-0.7-1.62-0.94L14.4,2.81c-0.04-0.24-0.24-0.41-0.48-0.41 h-3.84c-0.24,0-0.43,0.17-0.47,0.41L9.25,5.35C8.66,5.59,8.12,5.92,7.63,6.29L5.24,5.33c-0.22-0.08-0.47,0-0.59,0.22L2.74,8.87 C2.62,9.08,2.66,9.34,2.86,9.48l2.03,1.58C4.84,11.36,4.8,11.69,4.8,12s0.02,0.64,0.07,0.94l-2.03,1.58 c-0.18,0.14-0.23,0.41-0.12,0.61l1.92,3.32c0.12,0.22,0.37,0.29,0.59,0.22l2.39-0.96c0.5,0.38,1.03,0.7,1.62,0.94l0.36,2.54 c0.05,0.24,0.24,0.41,0.48,0.41h3.84c0.24,0,0.44-0.17,0.47-0.41l0.36-2.54c0.59-0.24,1.13-0.56,1.62-0.94l2.39,0.96 c0.22,0.08,0.47,0,0.59-0.22l1.92-3.32c0.12-0.22,0.07-0.47-0.12-0.61L19.14,12.94z M12,15.6c-1.98,0-3.6-1.62-3.6-3.6 s1.62-3.6,3.6-3.6s3.6,1.62,3.6,3.6S13.98,15.6,12,15.6z" />
               </svg>
-            </label>
+              </button>
+              <button type="button" id="smOpen" aria-label="Spoolman" title="Spoolman" aria-haspopup="dialog" aria-controls="smDialog">
+                <!-- Spoolman icon from https://github.com/Donkie/Spoolman/blob/v0.27.1/client/public/favicon.svg
+MIT License
+
+Copyright (c) 2023 Daniel Hultgren
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+                -->
+                <span aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="100%" height="100%" version="1.1" viewBox="0 0 220 220" xml:space="preserve"><desc>Created with Fabric.js 5.3.0</desc><g id="97_aBJ1JQMj7gfw9xgqJk"><path style="stroke:#000;stroke-width:0;stroke-dasharray:none;stroke-linecap:butt;stroke-dashoffset:0;stroke-linejoin:miter;stroke-miterlimit:4;fill:#dc7734;fill-rule:nonzero;opacity:1" stroke-linecap="round" d="M -116.77741 -67.23295 C -116.77741 -94.5956 -94.5956 -116.77741 -67.23295 -116.77741 L 67.23295 -116.77741 L 67.23295 -116.77741 C 94.5956 -116.77741 116.77741 -94.5956 116.77741 -67.23295 L 116.77741 67.23295 L 116.77741 67.23295 C 116.77741 94.5956 94.5956 116.77741 67.23295 116.77741 L -67.23295 116.77741 L -67.23295 116.77741 C -94.5956 116.77741 -116.77741 94.5956 -116.77741 67.23295 z" transform="matrix(0.9419630011 0 0 0.9419630011 110 110) translate(0, 0)" vector-effect="non-scaling-stroke"/></g><g id="bajrpvpoPMPegFQ9fLbAW"><path style="stroke:#598ec7;stroke-width:0;stroke-dasharray:none;stroke-linecap:butt;stroke-dashoffset:0;stroke-linejoin:miter;stroke-miterlimit:4;fill:#343434;fill-rule:nonzero;opacity:1" stroke-linecap="round" d="M 0 -22.46181 C 12.39892 -22.46181 22.46181 -12.39892 22.46181 0 C 22.46181 12.39892 12.39892 22.46181 0 22.46181 C -12.39892 22.46181 -22.46181 12.39892 -22.46181 0 C -22.46181 -12.39892 -12.39892 -22.46181 0 -22.46181 z" transform="matrix(4.0068 0 0 4.0068 110 110) translate(0, 0)" vector-effect="non-scaling-stroke"/></g><g id="uzP7ffSaxXnc8ieJ8GKAi"><path style="stroke:#fff;stroke-width:0;stroke-dasharray:none;stroke-linecap:butt;stroke-dashoffset:0;stroke-linejoin:miter;stroke-miterlimit:4;fill:#111;fill-rule:nonzero;opacity:1" stroke-linecap="round" d="M -33.16071 25.30347 C -35.26675 24.713710000000003 -37.021860000000004 23.25476 -37.98653 21.29195 C -38.95121 19.32914 -39.0341 17.04834 -38.21447 15.020669999999999 L -38.21447 15.020669999999999 L -38.21447 15.020669999999999 C -28.42178 -9.205020000000001 -9.211359999999999 -28.41564 15.014230000000005 -38.20859 L 15.047580000000005 -38.22207 L 15.047580000000005 -38.22207 C 17.067020000000007 -39.03841 19.338600000000007 -38.95586 21.293460000000003 -37.995110000000004 C 23.248330000000003 -37.03435 24.701380000000004 -35.286350000000006 25.288750000000004 -33.188840000000006 L 37.998650000000005 12.198379999999993 L 37.998650000000005 12.198379999999993 C 40.03828000000001 19.481909999999992 37.990640000000006 27.299259999999993 32.64228000000001 32.64761999999999 C 27.293920000000007 37.99597999999999 19.476570000000006 40.04361999999999 12.193040000000007 38.00398999999999 z" transform="matrix(-0.6562947252 0.6562947252 -0.6562947252 -0.6562947252 170 110) translate(-7.913e-7, 0.0000091739)" vector-effect="non-scaling-stroke"/></g><g id="sLvjm8ckG9Tn4B020NjmX"><path style="stroke:#fff;stroke-width:0;stroke-dasharray:none;stroke-linecap:butt;stroke-dashoffset:0;stroke-linejoin:miter;stroke-miterlimit:4;fill:#bebebe;fill-rule:nonzero;opacity:1" stroke-linecap="round" d="M -29.98183 19.80196 L -29.17187 17.09468 L -29.17187 17.09468 C -22.390079999999998 -5.573499999999999 -4.466099999999997 -23.18579 18.31756 -29.568920000000002 L 19.88717 -30.008660000000003 L 29.21402 3.473359999999996 L 29.21402 3.473359999999996 C 31.243070000000003 10.757369999999996 29.183770000000003 18.569419999999994 23.82768 23.906659999999995 C 18.47159 29.243899999999996 10.652330000000001 31.275649999999995 3.375510000000002 29.220929999999996 z" transform="matrix(-0.6562947251 0.6562947251 -0.6562947251 -0.6562947251 158.4921266728 110.0839790702) translate(-0.0000037498, -3.945e-7)" vector-effect="non-scaling-stroke"/></g><g id="itojFe0oOsJTunxHV6_ba"><path style="stroke:#fff;stroke-width:0;stroke-dasharray:none;stroke-linecap:butt;stroke-dashoffset:0;stroke-linejoin:miter;stroke-miterlimit:4;fill:#111;fill-rule:nonzero;opacity:1" stroke-linecap="round" d="M -33.16071 25.30347 C -35.26675 24.713710000000003 -37.021860000000004 23.25476 -37.98653 21.29195 C -38.95121 19.32914 -39.0341 17.04834 -38.21447 15.020669999999999 L -38.21447 15.020669999999999 L -38.21447 15.020669999999999 C -28.42178 -9.205020000000001 -9.211359999999999 -28.41564 15.014230000000005 -38.20859 L 15.047580000000005 -38.22207 L 15.047580000000005 -38.22207 C 17.067020000000007 -39.03841 19.338600000000007 -38.95586 21.293460000000003 -37.995110000000004 C 23.248330000000003 -37.03435 24.701380000000004 -35.286350000000006 25.288750000000004 -33.188840000000006 L 37.998650000000005 12.198379999999993 L 37.998650000000005 12.198379999999993 C 40.03828000000001 19.481909999999992 37.990640000000006 27.299259999999993 32.64228000000001 32.64761999999999 C 27.293920000000007 37.99597999999999 19.476570000000006 40.04361999999999 12.193040000000007 38.00398999999999 z" transform="matrix(-0.2402205418 -0.8965152669 0.8965152669 -0.2402205418 81.095890411 162.7397260274) translate(-7.913e-7, 0.0000091739)" vector-effect="non-scaling-stroke"/></g><g id="-SRJJg6dkRVX31Lo1Y4pF"><path style="stroke:#fff;stroke-width:0;stroke-dasharray:none;stroke-linecap:butt;stroke-dashoffset:0;stroke-linejoin:miter;stroke-miterlimit:4;fill:#bebebe;fill-rule:nonzero;opacity:1" stroke-linecap="round" d="M -29.98183 19.80196 L -29.17187 17.09468 L -29.17187 17.09468 C -22.390079999999998 -5.573499999999999 -4.466099999999997 -23.18579 18.31756 -29.568920000000002 L 19.88717 -30.008660000000003 L 29.21402 3.473359999999996 L 29.21402 3.473359999999996 C 31.243070000000003 10.757369999999996 29.183770000000003 18.569419999999994 23.82768 23.906659999999995 C 18.47159 29.243899999999996 10.652330000000001 31.275649999999995 3.375510000000002 29.220929999999996 z" transform="matrix(-0.2402205418 -0.8965152669 0.8965152669 -0.2402205418 86.7770990664 152.7316258474) translate(-0.0000037498, -3.945e-7)" vector-effect="non-scaling-stroke"/></g><g id="Okowo2lxooMVge1Zf9juM"><path style="stroke:#fff;stroke-width:0;stroke-dasharray:none;stroke-linecap:butt;stroke-dashoffset:0;stroke-linejoin:miter;stroke-miterlimit:4;fill:#111;fill-rule:nonzero;opacity:1" stroke-linecap="round" d="M -33.16071 25.30347 C -35.26675 24.713710000000003 -37.021860000000004 23.25476 -37.98653 21.29195 C -38.95121 19.32914 -39.0341 17.04834 -38.21447 15.020669999999999 L -38.21447 15.020669999999999 L -38.21447 15.020669999999999 C -28.42178 -9.205020000000001 -9.211359999999999 -28.41564 15.014230000000005 -38.20859 L 15.047580000000005 -38.22207 L 15.047580000000005 -38.22207 C 17.067020000000007 -39.03841 19.338600000000007 -38.95586 21.293460000000003 -37.995110000000004 C 23.248330000000003 -37.03435 24.701380000000004 -35.286350000000006 25.288750000000004 -33.188840000000006 L 37.998650000000005 12.198379999999993 L 37.998650000000005 12.198379999999993 C 40.03828000000001 19.481909999999992 37.990640000000006 27.299259999999993 32.64228000000001 32.64761999999999 C 27.293920000000007 37.99597999999999 19.476570000000006 40.04361999999999 12.193040000000007 38.00398999999999 z" transform="matrix(0.8965152669 0.2402205418 -0.2402205418 0.8965152669 80.6849315069 58.4840992287) translate(-7.913e-7, 0.0000091739)" vector-effect="non-scaling-stroke"/></g><g id="9DKPKJNmrFA1_5WNxgrse"><path style="stroke:#fff;stroke-width:0;stroke-dasharray:none;stroke-linecap:butt;stroke-dashoffset:0;stroke-linejoin:miter;stroke-miterlimit:4;fill:#bebebe;fill-rule:nonzero;opacity:1" stroke-linecap="round" d="M -29.98183 19.80196 L -29.17187 17.09468 L -29.17187 17.09468 C -22.390079999999998 -5.573499999999999 -4.466099999999997 -23.18579 18.31756 -29.568920000000002 L 19.88717 -30.008660000000003 L 29.21402 3.473359999999996 L 29.21402 3.473359999999996 C 31.243070000000003 10.757369999999996 29.183770000000003 18.569419999999994 23.82768 23.906659999999995 C 18.47159 29.243899999999996 10.652330000000001 31.275649999999995 3.375510000000002 29.220929999999996 z" transform="matrix(0.8965152669 0.2402205418 -0.2402205418 0.8965152669 86.5115961787 68.4082203385) translate(-0.0000037498, -3.945e-7)" vector-effect="non-scaling-stroke"/></g></svg></span>
+              </button>
+            </div>
           </td>
         </tr>
         <tr>
@@ -1279,7 +1205,7 @@ static const char indexData[] PROGMEM = R"==(<!DOCTYPE html>
         </tr>
       </table>
       <br>
-      <div id="message"><label class="msg">&nbsp;</label></div>
+      <div id="message" role="status" aria-live="polite"><label class="msg">&nbsp;</label></div>
       <br>
       <div class="mv-action-row">
         <input type="submit" class="btn" value="Reset" onClick="clearCache()">
@@ -1290,6 +1216,9 @@ static const char indexData[] PROGMEM = R"==(<!DOCTYPE html>
       </div>
     </div>
   </center>
+)=="
+#include "spoolman.h"
+R"==(
   <dialog id="cDialog">
     <center>
       <div class="main">
@@ -1526,7 +1455,7 @@ static const char indexData[] PROGMEM = R"==(<!DOCTYPE html>
                 <center style="width:100%;">
                   <input id="btnsel" type="button" class="btn" onclick="document.getElementById('fwfile').click()"
                     value="Select file" style="display:block;">
-                  <small style="display:block;width:100%;max-width:520px;box-sizing:border-box;text-align:center;line-height:1.5;opacity:0.7;margin:10px auto 18px;">Upload the %BOARD_NAME% application .bin from a release. Requires an OTA-enabled partition layout.</small>
+                  <small style="display:block;width:100%;max-width:520px;box-sizing:border-box;text-align:center;line-height:1.5;opacity:0.7;margin:10px auto 18px;">Upload the <span id="updateBoard"></span> application .bin from a release. Requires an OTA-enabled partition layout.</small>
                 </center>
                 <p id="selfile"></p>
                 <input id="fwfile" type="file" name="fwupdate" size="0" accept=".bin" onChange="FileSelected();"
@@ -1582,8 +1511,8 @@ static const char indexData[] PROGMEM = R"==(<!DOCTYPE html>
                     <small style="display:block;text-align:center;opacity:0.7;line-height:1.5;">Download the reader's current local material_database.json as a backup.</small>
                   </div>
                   <div style="width:100%;display:flex;flex-direction:column;align-items:center;gap:10px;">
-                    <input id="pupload" type="button" class="btn" value="Sync From Printer" onClick="syncLiveFromPrinter('dstatus');" style="display:none;margin:0;">
-                    <small style="display:block;text-align:center;opacity:0.7;line-height:1.5;">Pull the live material database directly from the configured printer.</small>
+                    <input id="pupload" type="button" class="btn" value="Review replacement from printer" onClick="syncLiveFromPrinter('dstatus');" style="display:none;margin:0;">
+                    <small style="display:block;text-align:center;opacity:0.7;line-height:1.5;">Replacing the reader database discards local changes. Review the differences before confirming.</small>
                   </div>
                 </div>
                 <p id="dstatus" role="status" aria-live="polite" style="text-align:center;overflow-wrap:anywhere;line-height:1.4;margin:12px 18px 20px;"></p>
@@ -1623,13 +1552,24 @@ static const char indexData[] PROGMEM = R"==(<!DOCTYPE html>
           Template: <select id="mmTemplatePick"></select><br><br>
           <div class="mv-action-row">
             <input type="submit" class="btn" value="+ New From Template" onClick="newMaterialItem();">
-            <input id="mmSync" type="submit" class="btn" value="Sync Live From Printer" onClick="syncLiveFromPrinter();">
           </div>
-          <small style="display:block;opacity:0.7;margin:4px 0 10px;">Pull the live material database directly from the configured printer.</small>
+          <h3>Download a copy</h3>
+          <div class="mv-action-row">
+            <button type="button" class="btn" onclick="downloadCurrentDb('mmMessage')">Current reader database</button>
+            <button type="button" class="btn" onclick="downloadPrinterDb()">Current printer database</button>
+            <button type="button" class="btn" id="previousBackup" disabled onclick="saveSyncBackup()">Previous reader backup</button>
+          </div>
+          <small>Downloads leave both databases unchanged. <span id="backupHint"></span></small>
+          <div class="mv-action-row">
+            <input id="mmSync" type="submit" class="btn" value="Review replacement from printer" onClick="syncLiveFromPrinter();">
+          </div>
+          <small style="display:block;opacity:0.7;margin:4px 0 10px;">Replacing the reader database discards local changes. Review the differences before confirming.</small>
+          <div class="mv-action-row"><label for="pushMaterial">Push to printer</label><select id="pushMaterial"></select></div>
+          <small>Select one material or the whole database. Sync before editing existing records. The whole database merges additions and edits without deleting printer-only materials. Review before confirming.</small>
           <div class="mv-action-row mv-reboot-row">
             <label><input type="checkbox" id="mmReboot"> Reboot printer after push</label>
           </div>
-          <div class="mv-action-row"><input type="submit" class="btn" value="Push to Printer" onClick="pushToPrinter();"></div>
+          <div class="mv-action-row"><input type="submit" class="btn" value="Review Push to Printer" onClick="pushToPrinter();"></div>
           <br><br>
           <div id="mmMessage"></div>
         </div>
@@ -1715,7 +1655,7 @@ static const char indexData[] PROGMEM = R"==(<!DOCTYPE html>
     var s=(el.textContent||'').trim().toLowerCase();
     if(s.indexOf('re-checking live database before push')>=0 || s.indexOf('pushing merged database')>=0){notify('push');return;}
     if(s.indexOf('syncing live database from printer')>=0){notify('pull');return;}
-    if(lastMode && (/^(synced|pushed|push failed|push aborted|sync failed|set the printer host)/.test(s))){notify('');return;}
+    if(lastMode && (/^(synced|sync cancelled|pushed|push failed|push aborted|sync failed|set the printer host)/.test(s))){notify('');return;}
   }
   function init(){
     var el=document.getElementById('mmMessage');if(!el)return;
@@ -1726,5 +1666,15 @@ static const char indexData[] PROGMEM = R"==(<!DOCTYPE html>
   else init();
 })();
 </script>
+<dialog id="transferReview" style="max-width:760px;height:fit-content;max-height:92vh" aria-labelledby="transferTitle">
+  <div style="padding:20px"><h2 id="transferTitle">Review material database</h2>
+    <pre id="transferDescription" style="white-space:pre-wrap;overflow-wrap:anywhere;max-height:52vh;overflow:auto;text-align:left"></pre>
+    <a id="transferDownload" style="color:#86cfff" download="material_database_before.json">Download current backup</a>
+    <div hidden><label><input type="checkbox" id="transferLoss"> I understand that the listed reader changes will be lost.</label></div>
+    <form method="dialog" class="mv-action-row"><button class="btn" value="cancel" autofocus>Cancel</button>
+    <button class="btn" id="transferConfirm" value="confirm">Confirm</button></form>
+  </div>
+</dialog>
+  <script src="/reader-info.js"></script>
 </body>
 </html>)==";

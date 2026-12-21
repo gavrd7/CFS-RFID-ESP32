@@ -4,7 +4,7 @@ This guide covers first-time setup and migration to OTA-capable firmware. You wi
 
 **Start here:** [Project overview and photos](../README.md) · [Wiring diagram (PDF)](Wiring_Reference.pdf) · [Printable enclosure](../enclosure_stls/) · [Security notes](SECURITY.md)
 
-> **IMPORTANT — upgrading from v1.0.1 or earlier:** This release introduces a new **dual-OTA partition layout**. The first installation of this layout **requires USB** and can make the reader’s existing **LittleFS database and settings inaccessible or cause them to be formatted**. Before flashing, use **Database Updater → Download Database** to save `material_database.json` and record your access-point, Wi-Fi and printer configuration. Restore your data after the USB migration. **Do not upload the OTA `.bin` to an old No OTA installation.** See [the migration procedure](#moving-an-existing-reader-to-web-firmware-updates).
+> **IMPORTANT — upgrading from v1.0.1 or earlier:** Web updates require a **dual-OTA partition layout**. The first installation of this layout **requires USB** and can make the reader’s existing **LittleFS database and settings inaccessible or cause them to be formatted**. Before flashing, use **Database Updater → Download Database** to save `material_database.json` and record your access-point, Wi-Fi and printer configuration. Restore your data after the USB migration. **Do not upload the OTA `.bin` to an old No OTA installation.** See [the migration procedure](#moving-an-existing-reader-to-web-firmware-updates).
 
 ## Board compatibility
 
@@ -60,6 +60,7 @@ If you cannot see the board or port, try another data cable and check that the c
 
 In Arduino IDE open **Tools → Manage Libraries** (or **Sketch → Include Library → Manage Libraries**, depending on IDE version) and install:
 
+- **Adafruit NeoPixel**
 - **Adafruit GFX Library**
 - **Adafruit ST7735 and ST7789 Library**
 
@@ -127,11 +128,11 @@ Click **Verify** (✓) to compile first. If successful, click **Upload**. Watch 
 
 **This is a one-time, potentially destructive filesystem migration.** Firmware **v1.0.1 and earlier** used **No OTA (2MB APP / 2MB SPIFFS)**, which cannot accept an OTA application update. The new `partitions.csv` for the **4 MB XIAO ESP32-C6** has two 0x1B0000-byte application slots and a 0x90000-byte LittleFS-compatible data partition. **The filesystem moves to a different offset and size. Existing files are not migrated automatically, and `LittleFS.begin(true)` can format an unmountable filesystem. Treat settings and local database contents as at risk of loss.**
 
-1. **Back up before flashing.** On the currently running v1.0.1 reader, open **Database Updater → Download Database** and save the downloaded `material_database.json` somewhere safe. Record the AP/Wi-Fi SSIDs, passwords, hostname, printer address and any custom entries. The JSON backup does **not** include all of these settings.
+1. **Back up before flashing.** On the existing reader, open **Database Updater → Download Database** and save the downloaded `material_database.json` somewhere safe. Record the AP/Wi-Fi SSIDs, passwords, hostname, printer address and any custom entries. The JSON backup does **not** include all of these settings.
 2. **Prepare the complete sketch** from this release, including its `partitions.csv`. Select the XIAO ESP32-C6 with 4 MB flash; verify the custom partition layout is actually used and the application is no larger than its 0x1B0000-byte slot. Do not flash just the OTA application `.bin` to the old layout.
 3. **Flash once over USB** to install the new partition table and firmware. The old local database/configuration may be lost or reformatted; this is an expected migration risk, not a normal OTA behaviour. Keep the USB cable available for recovery.
 4. **Restore the reader configuration** through Settings (Wi-Fi/AP, hostname, printer host/IP). Enter the printer root password under **Settings → Printer SSH Password** and save; a publicly compiled image cannot contain the password from your old private sketch.
-5. **Restore the local database** with **Database Updater → Select file → Update Database** using your saved JSON. Alternatively, **Sync From Printer** can restore the printer’s current material list, but **may not recover custom entries stored only on the reader**. Confirm the entries before continuing.
+5. **Restore the local database** with **Database Updater → Select file → Update Database** using your saved JSON. Alternatively, **Review replacement from printer** can restore the printer’s current material list, but **may not recover custom entries stored only on the reader**. Confirm the entries before continuing.
 6. **Test ordinary OTA updating.** In **Settings → Firmware Updater**, upload only the **`CFS-RFID-XIAO-ESP32C6-OTA.bin`** application image from a successful tagged release or Actions artifact. After the successful flash and restart, verify the local database, printer SSH password and Wi-Fi settings are retained.
 
 **After migration:** Use **only the application OTA `.bin`** for web updates — never a bootloader, partitions, filesystem, merged-flash or arbitrary ESP32 binary. Ordinary OTA writes an inactive application partition, so it should **preserve the separate LittleFS data partition**. Hardware testing confirmed OTA upload/reboot and retention of the saved printer SSH password; the reader’s material database was also restored after the initial USB migration. OTA remains manual, cannot change the partition layout and does not guarantee automatic rollback.
@@ -140,7 +141,7 @@ Click **Verify** (✓) to compile first. If successful, click **Upload**. Watch 
 
 ### Build assets from GitHub Actions
 
-The `Build ESP32-C6 / ESP32-S3 firmware and release assets` workflow compiles **both the XIAO ESP32-C6 and the ESP32-S3 target**. It packages the **tested XIAO OTA application binary**, a versioned XIAO Arduino sketch ZIP, **editable generic ESP32-C6 and ESP32-S3 Super Mini / Zero source-only ZIPs**, the **XIAO wiring reference PDF**, **`enclosure_stls.zip`** (including the XIAO enclosure 3MF), and **SHA-256 checksums for every asset**. It takes the wiring and enclosure files from the same repository commit used to build the firmware, so releases automatically include revisions when those files change. Source code is also available from GitHub. Tagged `v*` releases attach these files when the build passes. The build is pinned to ESP32 core 3.3.3 and LibSSH-ESP32 5.10.0; it must pass CI and be hardware-tested before relying on release binaries. **If compilation fails or the binary is too large, no OTA binary should be published.**
+The `Build ESP32-C6 / ESP32-S3 firmware and release assets` workflow compiles **XIAO and generic ESP32-C6, plus Waveshare, Super Mini and generic ESP32-S3 profiles**. It packages the **tested XIAO OTA application binary**, a versioned XIAO Arduino sketch ZIP, **editable generic ESP32-C6 and ESP32-S3 Super Mini / Zero source-only ZIPs**, the **XIAO wiring reference PDF**, **`enclosure_stls.zip`** (including the XIAO enclosure 3MF), and **SHA-256 checksums for every asset**. It takes the wiring and enclosure files from the same repository commit used to build the firmware, so releases automatically include revisions when those files change. Source code is also available from GitHub. Tagged `v*` releases attach these files when the build passes. The build is pinned to ESP32 core 3.3.3 and LibSSH-ESP32 5.10.0; it must pass CI and be hardware-tested before relying on release binaries. **If compilation fails or the binary is too large, no OTA binary should be published.**
 
 The embedded web interface does not require a separate LittleFS filesystem upload. The public OTA `.bin` remains **XIAO ESP32-C6 only**; other boards must compile their own board-compatible firmware. Both source-only ZIPs contain the shared sketch and the relevant board setup documentation.
 
@@ -184,7 +185,39 @@ Use a **spare/disposable tag**, not one you depend on for a spool.
 
 Writing is **not automatic** in passive mode. If the result is unexpected, stop rather than repeatedly attempting writes.
 
-## 8. Printer integration (optional — do this last)
+## Using Spoolman
+
+### Connect the reader
+
+Open the spool icon next to the settings cog. In **Spoolman → Settings**, enter the server URL, including HTTP or HTTPS. Choose **Test and enable** and save the settings. The reader must be able to reach the server. Opening Spoolman reconnects to the saved address. Clear the URL and save to forget it.
+
+Enable **Look up tags with the browser closed** if you want passive scans sent to the server for display on the reader. Disconnecting the page leaves this option active. Turn it off and save to stop standalone lookups.
+
+### Find or link a roll
+
+1. Open **Tag & spool**, tap the tag once and remove it. Its UID identifies the tag. The last result stays visible until the next scan.
+2. For an unlinked tag, choose **Find spool** and locate the physical roll in **Active spools**. Check the spool ID and location, especially if you own several identical rolls.
+3. Choose **Link scanned tag** and confirm the association. Use **Unlink tag** to remove it. Neither action writes the physical tag. To read the actual CFS data, use **Read Tag** on the home screen.
+4. Use **Open Spool**, **Open Filament** or **Open Vendor** to inspect the corresponding record in Spoolman.
+
+### Add a roll to inventory
+
+A filament describes a product and colour. A spool represents one physical roll. In **Catalogue**, choose a search category and match field. Press **Search** or Enter. Leave the query empty to browse 4, 8, 12 or 20 results per page.
+
+- **Existing filament** — select **Add spool**. Check starting weight, fill level and empty spool weight. For measured weight, include the empty spool in the measurement. Add location, lot, price, dates, comments or server-defined extra fields as needed. Check the count before saving.
+- **New filament** — choose **Add to Spoolman → New filament**. Use **Find vendor** to select the manufacturer. Look up the colour in SpoolmanDB or use the colour picker and hex field. Review any possible matches before creating the filament, then add the physical spool.
+- **Use current CFS selection** copies the home screen selection. **Use scanned tag** copies the filament from the last linked scan. Adding another roll leaves the original link in place.
+
+### From Spoolman to a CFS tag
+
+1. If you plan to edit an existing printer material, [sync before editing](#editing-and-verifying-a-printer-material). Protect any pending reader changes first.
+2. Find a filament in **Catalogue** or tap a linked tag. Choose **View filament → Prepare CFS tag**.
+3. Choose **Use existing material** if the right record exists. Otherwise select **Create from template** and choose a compatible material. Review the inherited slicer settings, density, nozzle range, spool size and colour. For example, a Prusament PETG roll named Mango Yellow should use PETG as the material and Mango Yellow as the colour.
+4. Choose **Review and prepare tag**. Check the material ID and confirm. This loads the writer and saves any new material locally. **Local profiles** can remember a match for the reader without adding a printer database record.
+5. If the printer lacks the ID, [push the material](#editing-and-verifying-a-printer-material) and verify it. Return to the home screen, check the selection and choose **Write Tag**. Present the tag until completion. If the result is uncertain, read it back before trying again.
+6. Check the brand and type on the printer after the CFS reads the tag. Link its UID in Spoolman separately if needed.
+
+## 8. Printer integration (optional)
 
 You do **not** need printer connectivity to get the reader, TFT and web interface working.
 
@@ -193,13 +226,18 @@ When ready, configure a compatible Creality printer's address and SSH access. Th
 The web interface provides these separate manual actions:
 
 - **Database Updater → Select file / Update Database:** upload a local `material_database.json` to restore the reader’s material database. This remains available for recovery.
-- **Database Updater → Sync From Printer:** retrieve the live material database directly from the configured printer using the existing SSH/SCP-backed sync function.
-- **Material Database → Sync Live From Printer:** the same printer retrieval operation, also accessible where you edit materials.
-- **Material Database → Push to Printer:** send edited material information back to the printer after reviewing changes.
+- **Material Database → Download a copy** lets you download the current reader or current printer JSON directly, including on a first visit. Keep separate copies before making changes.
+- **Review replacement from printer** is available in both Database Updater and Material Database. It compares the live printer data with the reader. Check the listed removals and replacements. Cancel if you need to keep unsent changes. Confirming copies the printer database onto the reader.
+- **Previous reader backup** holds the reader state saved before the last replacement in this browser at this reader address. A replacement updates that snapshot. Download it first if you want to keep it. If browser storage fails, replacement stops before saving. Clearing site data can remove this backup.
+- **Push to printer** merges one material or all eligible changes into the live printer database. Deleting a local entry never deletes it from the printer.
 
-**Back up your printer's material database before your first push.** A bad or incomplete transfer could damage printer configuration. Avoid experimenting with database writes on a production printer. The transfer and validation routines are intentionally kept unchanged from the tested firmware.
+### Editing and verifying a printer material
 
-![Printer sync in the web UI](../screenshots/web-ui-sync.PNG)
+1. With the printer idle, download both databases. Sync from the printer before editing existing records. Keep that page open so the review can compare against the synced copy.
+2. Edit a material or use **Spoolman → Filament data → Prepare CFS tag** to copy a compatible template. Check the inherited settings and assigned ID. Preparing a tag leaves the printer and physical tag unchanged.
+3. Select the material or whole database and choose **Review Push to Printer**. Check the target and proposed changes. If an ID conflicts or the printer has changed, keep a copy of your edits and reconcile them before retrying.
+4. Confirm only when satisfied. The transfer checks the backup and verifies the result. If verification fails, check the live database and printer backup before retrying. Reboot only when safe.
+5. Download the current printer database and check the material ID. Use that same ID for the CFS tag.
 
 ## 9. Common problems
 
@@ -228,8 +266,42 @@ The web interface provides these separate manual actions:
 
 **Credits:** This project builds on the Arduino code from [DnG-Crafts/K2-RFID](https://github.com/DnG-Crafts/K2-RFID). It is a community project, not an official Creality product.
 
-## Serial diagnostics (v1.4.0)
+## Serial diagnostics
 
-Thanks to @darklight72 for the diagnostic CLI contribution. Source builds also require the Adafruit NeoPixel library. Connect via USB serial at 115200 baud with newline termination. Use `help` for commands, `build` for build identity, `cpu` for the current clock, `cpu 80` or `cpu 160` on C6, and additionally `cpu 240` on S3. Clock changes are temporary and revert to the board build default on reboot. Use `temp watch on` and `temp watch off` to monitor internal chip temperature. Diagnostics may be refused while an RFID operation or transfer is active.
+Connect the ESP32 to a computer with a USB data cable and open Arduino IDE Serial Monitor (or another serial terminal) at **115200 baud**, with newline termination. Enter `help` to list commands.
 
-Network settings offer Always enabled, Automatic (AP starts at boot, stops after stable STA for 10 seconds and returns after 30 seconds of STA loss), and Always disabled. Existing settings are preserved; automatic is opt-in and requires configured Wi-Fi. On downgrade, automatic becomes always enabled. Serial `ap status` reports the actual mode; changes are made in the web settings. Printer database transfers remain explicitly user initiated.
+| Command | Purpose |
+| --- | --- |
+| `build`, `status` | Firmware identity and system status |
+| `cpu` | Report current CPU frequency |
+| `cpu 80`, `cpu 160` | Temporarily change CPU frequency on C6 or S3 |
+| `cpu 240` | S3 only |
+| `temp`, `temp watch on`, `temp watch off` | Current/peak internal temperature and live monitoring |
+| `temp watch 10` | Set monitoring interval to 10 seconds |
+| `wifi info`, `wifi detail`, `wifi power` | Wi-Fi diagnostics and transmit-power information |
+| `ap status` | Actual AP/STA operating state (change AP policy in web settings) |
+| `heap`, `flash` | Memory and flash information |
+| `rfid ver`, `rfid status`, `rfid reset`, `rfid scan`, `rfid dump` | RFID troubleshooting; dump reads tag data, not a write command |
+| `display status`, `display test`, `display restore` | TFT diagnostics |
+| `led on`, `led off`, `led blink` | LED diagnostics where supported by the hardware |
+| `reboot` | Restart the device |
+
+Clock changes are temporary and revert to the board's build default on reboot (160 MHz observed on the XIAO C6). The C6 supports a maximum of 160 MHz; S3 supports up to 240 MHz. The startup log reports the actual clock. Diagnostics may be rejected while an RFID operation or transfer is active. Use a spare tag for troubleshooting, and avoid running disruptive tests during normal operation.
+
+## RFID recovery and troubleshooting
+
+If the web interface is reachable but tags are not detected, remove the tag and cancel any armed operation. Use **Reset RFID** in Settings, or the recovery button on the home page when a hardware fault is detected. This resets the reader without erasing Wi-Fi or printer settings.
+
+The firmware checks reader registers periodically. Hardware faults and repeated protocol failures share a maximum of three automatic resets, at least ten seconds apart. Protocol recovery waits for the reader to see the tag removed. A successful tag read or an explicit manual reset starts a fresh budget. Passing register checks alone does not restart the budget or prove that a tag can be read. Normal tag absence and unsupported tag types are not hardware faults. Resets wait while the existing transfer indicator is active or a firmware upload is in progress. Direct printer database transfers remain independent of RFID recovery.
+
+Serial diagnostics: `rfid reset` and `rfid health`. Counters are since boot and include startup recovery.
+
+### Recovery validation checklist
+
+- Cold boot with and without a tag; verify passive and armed reads.
+- Present an unreadable tag, remove it, then present a known-good tag.
+- Verify failed armed writes are cancelled, never automatically replayed.
+- Disconnect the RFID module with power off, boot, and verify the home warning and bounded recovery attempts.
+- Power off before reconnecting the module; verify normal operation after boot.
+- Verify manual reset, serial diagnostics, Wi-Fi settings, display and printer transfer remain functional.
+- Compile all supported board profiles and validate OTA on the reference XIAO ESP32-C6 before release.

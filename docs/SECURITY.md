@@ -10,3 +10,9 @@
 - Review any custom material files and documentation separately before publication.
 
 - **Issue #2:** A contributor reported failures with literal backslashes in printer passwords; other K2 tests succeeded. Enter passwords literally in Settings (no C++ escaping). This compatibility report remains open pending independent reproduction on v1.1.0.
+
+## Spoolman and local backups
+
+Use a trusted Spoolman endpoint. Opening the integration reconnects to the saved address. Standalone lookups can send scanned tag identifiers after closing the browser. Disable that setting and save before retiring a server. Clear and save the URL to forget it.
+
+Reader replacement saves a recovery copy in browser storage. Anyone using the same browser profile at the same reader address may have access to that copy. Keep independent downloads in a safe location.
