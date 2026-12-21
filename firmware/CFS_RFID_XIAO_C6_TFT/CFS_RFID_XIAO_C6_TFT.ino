@@ -1509,6 +1509,14 @@ void setup()
 
   webServer.on("/config", HTTP_GET, handleConfig);
   Spoolman::install(webServer, scanUid, smScanId);
+  // Keep only the two compile-time values outside the compressed page.
+  webServer.on("/reader-info.js", HTTP_GET, []() {
+    webServer.sendHeader("Cache-Control","no-store");
+    webServer.send_P(200, "application/javascript",
+      "document.getElementById('readerBoard').textContent="
+      "document.getElementById('updateBoard').textContent='" BOARD_NAME "';"
+      "document.getElementById('readerVersion').textContent='" FW_DISPLAY_VERSION "';");
+  });
   webServer.on("/reader.css", HTTP_GET, []() {
     webServer.sendHeader("Content-Encoding","gzip");
     webServer.sendHeader("Cache-Control","no-store");
@@ -2072,62 +2080,13 @@ void createKey()
   }
 }
 
-// 1. Central function that maps any placeholder to its live value
-String getTemplateValue(const char* placeholder) {
-  if (strcmp(placeholder, "%BOARD_NAME%") == 0) return BOARD_NAME;
-  if (strcmp(placeholder, "%FW_VERSION%")    == 0) return FW_DISPLAY_VERSION;
-  return ""; // Fallback if unknown
-}
-
-// 2. Central list of all supported placeholders in PROGMEM
-const char* const TEMPLATE_KEYS[] = {
-  "%BOARD_NAME%",
-  "%FW_VERSION%"
-};
-const size_t TEMPLATE_KEY_COUNT = sizeof(TEMPLATE_KEYS) / sizeof(TEMPLATE_KEYS[0]);
-
-// 3. Reusable function to serve ANY PROGMEM webpage with live variables
-void sendTemplate_P(const char* htmlData) {
-  webServer.setContentLength(CONTENT_LENGTH_UNKNOWN);
-  webServer.send(200, "text/html", "");
-
-  const char* cursor = htmlData;
-
-  while (*cursor != '\0') {
-    const char* earliestMatch = nullptr;
-    const char* matchedKey = nullptr;
-
-    // Scan for the next placeholder in the HTML
-    for (size_t i = 0; i < TEMPLATE_KEY_COUNT; i++) {
-      const char* found = strstr(cursor, TEMPLATE_KEYS[i]);
-      if (found != nullptr && (earliestMatch == nullptr || found < earliestMatch)) {
-        earliestMatch = found;
-        matchedKey = TEMPLATE_KEYS[i];
-      }
-    }
-
-    // No more placeholders left; send the rest of the file
-    if (earliestMatch == nullptr) {
-      webServer.sendContent_P(cursor, strlen(cursor));
-      break;
-    }
-
-    // Send static HTML up to the placeholder
-    if (earliestMatch > cursor) {
-      webServer.sendContent_P(cursor, earliestMatch - cursor);
-    }
-
-    // Fetch live value and advance cursor
-    webServer.sendContent(getTemplateValue(matchedKey));
-    cursor = earliestMatch + strlen(matchedKey);
-  }
-
-  webServer.sendContent("");
-}
-
+// Serve directly from program flash. The browser expands the page.
 void handleIndex()
 {
-  sendTemplate_P(indexData);
+  webServer.sendHeader("Cache-Control","no-store");
+  webServer.sendHeader("Content-Encoding","gzip");
+  webServer.send_P(200, "text/html; charset=utf-8",
+    reinterpret_cast<const char *>(readerPage), sizeof(readerPage));
 }
 
 void handle404()
