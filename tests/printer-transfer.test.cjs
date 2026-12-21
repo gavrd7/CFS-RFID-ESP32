@@ -163,3 +163,19 @@ test('pull review identifies lost and changed records before saving',async()=>{
   assert.equal(review[4],2);
   assert.deepEqual(s.posts,[]);
 });
+test('first visit has no previous backup and replacement captures the original reader',async()=>{
+  const s=setup(), before=s.c.jsonDb;
+  s.c.refreshBackupStatus();
+  assert.equal(s.get('previousBackup').disabled,true);
+  await s.c.syncLiveFromPrinter();
+  assert.equal(s.get('previousBackup').disabled,false);
+  assert.equal(s.c.refreshBackupStatus(),before);
+});
+test('blocked browser storage prevents replacement',async()=>{
+  const s=setup();
+  s.c.localStorage=null;
+  s.c.refreshBackupStatus();
+  assert.equal(s.get('previousBackup').disabled,true);
+  await s.c.syncLiveFromPrinter();
+  assert.deepEqual(s.posts,[]);
+});

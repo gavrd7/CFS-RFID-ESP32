@@ -440,6 +440,7 @@ static const char indexData[] PROGMEM = R"==(<!DOCTYPE html>
       return "";
     }
     function openMaterialManager() {
+      refreshBackupStatus();
       if (!jsonDb) {
         mmMsg("Database not loaded yet", true);
         return;
@@ -824,8 +825,10 @@ static const char indexData[] PROGMEM = R"==(<!DOCTYPE html>
             if(!sameDb(live,checkedDb(fresh.text))) throw Error('Printer changed during review.');
             await unchanged();
             // Retain a recoverable copy even if the reader disconnects mid-save.
-            localStorage.setItem('cfs.preSync',initial);
+            try { localStorage.setItem('cfs.preSync',initial); }
+            catch { throw Error('Cannot save a backup in this browser. Reader unchanged.'); }
             if(localStorage.getItem('cfs.preSync')!==initial) throw Error('Browser backup failed.');
+            refreshBackupStatus();
             const form=await readerDbForm(raw.text);
             saving=true;
             await transferText('/savedb',{method:'POST',body:form});
@@ -880,8 +883,17 @@ static const char indexData[] PROGMEM = R"==(<!DOCTYPE html>
       } catch(e) { dbEl('mmMessage').textContent='Printer download failed. '+e.message; }
       finally {transferBusy=false;}
     }
+    function refreshBackupStatus(){
+      let data=null;
+      try { data=localStorage.getItem('cfs.preSync'); } catch {}
+      dbEl('previousBackup').disabled=!data;
+      dbEl('backupHint').textContent=data
+        ? 'Previous backup is the reader copy saved in this browser before replacement.'
+        : 'No previous backup in this browser. Download a current copy directly from either device.';
+      return data;
+    }
     function saveSyncBackup() {
-      const data=localStorage.getItem('cfs.preSync');
+      const data=refreshBackupStatus();
       if(!data) return mmMsg('No previous sync backup in this browser.',true);
       downloadSnapshot(data,'reader_before_sync.json');
     }
@@ -1545,9 +1557,9 @@ R"==(
           <div class="mv-action-row">
             <button type="button" class="btn" onclick="downloadCurrentDb('mmMessage')">Current reader database</button>
             <button type="button" class="btn" onclick="downloadPrinterDb()">Current printer database</button>
-            <button type="button" class="btn" onclick="saveSyncBackup()">Previous reader backup</button>
+            <button type="button" class="btn" id="previousBackup" disabled onclick="saveSyncBackup()">Previous reader backup</button>
           </div>
-          <small>Downloads leave both databases unchanged. The previous backup is saved in this browser before a replacement.</small>
+          <small>Downloads leave both databases unchanged. <span id="backupHint"></span></small>
           <div class="mv-action-row">
             <input id="mmSync" type="submit" class="btn" value="Review replacement from printer" onClick="syncLiveFromPrinter();">
           </div>
