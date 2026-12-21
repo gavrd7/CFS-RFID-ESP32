@@ -3,8 +3,8 @@ static const char indexData[] PROGMEM = R"==(<!DOCTYPE html>
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <!-- Google Material Design Icons, NFC (Apache-2.0). Recoloured, cropped and backed in white.
-       https://github.com/google/material-design-icons/blob/master/src/device/nfc/materialicons/24px.svg
+  <!-- Google Material Symbols Outlined, Contactless (Apache-2.0). Recoloured, cropped and backed in white.
+       https://github.com/google/material-design-icons/blob/master/symbols/web/contactless/materialsymbolsoutlined/contactless_24px.svg
 
                                  Apache License
                            Version 2.0, January 2004
@@ -207,7 +207,7 @@ static const char indexData[] PROGMEM = R"==(<!DOCTYPE html>
    WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
    See the License for the specific language governing permissions and
    limitations under the License.  -->
-  <link rel="icon" type="image/svg+xml" sizes="any" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIGhlaWdodD0iMjQiIHZpZXdCb3g9IjIgMiAyMCAyMCIgd2lkdGg9IjI0Ij48cGF0aCBkPSJNMCAwaDI0djI0SDB6IiBmaWxsPSJub25lIi8+PHBhdGggZD0iTTQgMjBoMTZWNEg0djE2eiIgZmlsbD0ibm9uZSIvPjxyZWN0IHg9IjMiIHk9IjMiIHdpZHRoPSIxOCIgaGVpZ2h0PSIxOCIgZmlsbD0id2hpdGUiLz48cGF0aCBmaWxsPSIjMTI2YWMxIiBkPSJNMjAgMkg0Yy0xLjEgMC0yIC45LTIgMnYxNmMwIDEuMS45IDIgMiAyaDE2YzEuMSAwIDItLjkgMi0yVjRjMC0xLjEtLjktMi0yLTJ6bTAgMThINFY0aDE2djE2ek0xOCA2aC01Yy0xLjEgMC0yIC45LTIgMnYyLjI4Yy0uNi4zNS0xIC45OC0xIDEuNzIgMCAxLjEuOSAyIDIgMnMyLS45IDItMmMwLS43NC0uNC0xLjM4LTEtMS43MlY4aDN2OEg4VjhoMlY2SDZ2MTJoMTJWNnoiLz48L3N2Zz4K">
+  <link rel="icon" type="image/svg+xml" sizes="any" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIGhlaWdodD0iMjQiIHZpZXdCb3g9IjgwIC04ODAgODAwIDgwMCIgd2lkdGg9IjI0Ij48Y2lyY2xlIGN4PSI0ODAiIGN5PSItNDgwIiByPSIzOTgiIGZpbGw9IndoaXRlIi8+PHBhdGggZmlsbD0iIzEyNmFjMSIgZD0iTTMzNi0zNzRxOS0yNCAxNC41LTUwLjVUMzU2LTQ4MHEwLTI5LTUuNS01NS41VDMzNi01ODZsLTc0IDMwcTYgMTggMTAgMzd0NCAzOXEwIDIwLTQgMzl0LTEwIDM3bDc0IDMwWm0xMjggNTRxMTctMzggMjQuNS03OHQ3LjUtODJxMC00Mi03LjUtODJUNDY0LTY0MGwtNzQgMzBxMTQgMzAgMjAgNjIuNXQ2IDY3LjVxMCAzNS02IDY3LjVUMzkwLTM1MGw3NCAzMFptMTMwIDU0cTIxLTUwIDMxLjUtMTAzLjVUNjM2LTQ4MHEwLTU3LTEwLjUtMTEwLjVUNTk0LTY5NGwtNzQgMzJxMTggNDIgMjcgODh0OSA5NHEwIDQ4LTkgOTR0LTI3IDg4bDc0IDMyWk00ODAtODBxLTgzIDAtMTU2LTMxLjVUMTk3LTE5N3EtNTQtNTQtODUuNS0xMjdUODAtNDgwcTAtODMgMzEuNS0xNTZUMTk3LTc2M3E1NC01NCAxMjctODUuNVQ0ODAtODgwcTgzIDAgMTU2IDMxLjVUNzYzLTc2M3E1NCA1NCA4NS41IDEyN1Q4ODAtNDgwcTAgODMtMzEuNSAxNTZUNzYzLTE5N3EtNTQgNTQtMTI3IDg1LjVUNDgwLTgwWm0wLTgwcTEzNCAwIDIyNy05M3Q5My0yMjdxMC0xMzQtOTMtMjI3dC0yMjctOTNxLTEzNCAwLTIyNyA5M3QtOTMgMjI3cTAgMTM0IDkzIDIyN3QyMjcgOTNabTAtMzIwWiIvPjwvc3ZnPg==">
   <title>Creality CFS RFID Manager</title>
   <style>
     .btn {
