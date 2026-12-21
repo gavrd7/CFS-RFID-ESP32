@@ -470,6 +470,7 @@ static const char indexData[] PROGMEM = R"==(<!DOCTYPE html>
       return new Response(cs.readable).arrayBuffer();
     };
     function sendData() {
+      const epoch = nextTagAction();
       document.getElementById("message").innerHTML = "<label class=\"msg\">Saving spool settings...</label>";
       var materialBrand = document.getElementById("materialBrand").value;
       var materialType = document.getElementById("materialType").value;
@@ -483,12 +484,15 @@ static const char indexData[] PROGMEM = R"==(<!DOCTYPE html>
       localStorage.setItem("materialColor", materialColor);
       xhrRetry("POST", "/spooldata", postdata, "application/x-www-form-urlencoded",
         function () {
+          if (epoch !== tagEpoch) return;
           document.getElementById("message").innerHTML = "<label class=\"msg\">Spool settings saved</label>";
           setTimeout(function () {
+          if (epoch !== tagEpoch) return;
             document.getElementById("message").innerHTML = "<label class=\"msg\">&nbsp;</label>";
           }, 5000);
         },
         function (xhr, reason) {
+          if (epoch !== tagEpoch) return;
           document.getElementById("message").innerHTML = "<label class=\"errormsg\">Error: " + reason + "</label>";
         }
       );
@@ -558,6 +562,7 @@ static const char indexData[] PROGMEM = R"==(<!DOCTYPE html>
       xhr.send();
     }
     function saveConf() {
+      const epoch = tagEpoch;
       if (document.getElementById("ap_enabled").value != "on" && document.getElementById("wifi_ssid").value == "") {
         alert("Set a WiFi network before disabling the Access Point, or you may lose access to this device.");
         return;
@@ -565,36 +570,96 @@ static const char indexData[] PROGMEM = R"==(<!DOCTYPE html>
       var postdata = "ap_ssid=" + document.getElementById("ap_ssid").value + "&ap_pass=" + document.getElementById("ap_pass").value + "&wifi_ssid=" + document.getElementById("wifi_ssid").value + "&wifi_pass=" + document.getElementById("wifi_pass").value + "&wifi_host=" + document.getElementById("wifi_host").value + "&printer_host=" + document.getElementById("printer_host").value + "&printer_pass=" + encodeURIComponent(document.getElementById("printer_pass").value) + (document.getElementById("ap_enabled").value != "off" ? "&ap_enabled=1" : "") + (document.getElementById("ap_enabled").value == "auto" ? "&ap_auto=1" : "") + "&submit";
       xhrRetry("POST", "/config", postdata, "application/x-www-form-urlencoded",
         function () {
+          if (epoch !== tagEpoch) return;
           dialog.close();
           document.getElementById("message").innerHTML = "<label class=\"msg\">Config settings saved</label>";
           setTimeout(function () {
+          if (epoch !== tagEpoch) return;
             document.getElementById("message").innerHTML = "<label class=\"msg\">&nbsp;</label>";
           }, 5000);
         },
         function (xhr, reason) {
+          if (epoch !== tagEpoch) return;
           document.getElementById("message").innerHTML = "<label class=\"errormsg\">Error saving config: " + reason + "</label>";
         }
       );
     }
     var readPollTimer = null;
-    function armWriteTag() {
-      if (readPollTimer) { clearInterval(readPollTimer); readPollTimer=null; }
-      fetch("/writetag",{method:"POST"}).then(async r=>{
-        let msg=await r.text();if(!r.ok)throw Error(msg);
-        document.getElementById("message").textContent="Present tag to WRITE (one operation only)";
-      }).catch(e=>document.getElementById("message").textContent=e.message);
+    let tagEpoch = 0, writePollTimer = null, pendingWrite = false;
+    function nextTagAction() {
+      clearTimeout(writePollTimer);
+      clearInterval(readPollTimer);
+      readPollTimer = writePollTimer = null;
+      pendingWrite = false;
+      return ++tagEpoch;
     }
-    function cancelTagAction() {
-      if(readPollTimer){clearInterval(readPollTimer);readPollTimer=null;}
-      fetch("/canceltag",{method:"POST"}).then(()=>{
-        document.getElementById("message").textContent="Tag operation cancelled - passive scanning active";
-      });
+    function tagMessage(text) {
+      document.getElementById("message").textContent = text;
+    }
+    const unknownWrite = "Write status unknown. The reader may still be armed. Remove the tag, cancel and read it back before retrying.";
+    async function pollWriteResult(id, epoch, failures = 0) {
+      if (epoch !== tagEpoch) return;
+      try {
+        const res = await fetch("/writeresult?id=" + encodeURIComponent(id),
+          {cache:"no-store",signal:AbortSignal.timeout(4000)});
+        const result = await res.text();
+        if (epoch !== tagEpoch) return;
+        if (!res.ok && res.status !== 404) throw Error();
+        if (res.ok && result === "waiting") {
+          tagMessage("Present tag to WRITE (one operation only)");
+          writePollTimer = setTimeout(() => pollWriteResult(id, epoch), 650);
+          return;
+        }
+        pendingWrite = false;
+        const messages = {
+          complete:"Write complete. Remove the tag. Use Read Tag to verify.",
+          failed:"Write failed. Remove the tag and use Read Tag to check it.",
+          cancelled:"Write cancelled."
+        };
+        tagMessage((res.ok && messages[result]) || unknownWrite);
+      } catch {
+        if (epoch !== tagEpoch) return;
+        tagMessage("Checking write status… Keep other tags away.");
+        if (failures < 3)
+          writePollTimer = setTimeout(() => pollWriteResult(id, epoch, failures+1), 1200);
+        else tagMessage(unknownWrite);
+      }
+    }
+    async function armWriteTag() {
+      if (pendingWrite) return;
+      const epoch = nextTagAction();
+      pendingWrite = true;
+      tagMessage("Waiting for reader…");
+      try {
+        const res = await fetch("/writetag",{method:"POST",signal:AbortSignal.timeout(6000)});
+        const msg = await res.text();
+        if (epoch !== tagEpoch) return;
+        if (!res.ok) { pendingWrite = false; tagMessage(msg); return; }
+        const id = res.headers.get("X-Write-ID");
+        if (!id) { tagMessage(unknownWrite); return; }
+        tagMessage("Present tag to WRITE (one operation only)");
+        await pollWriteResult(id, epoch);
+      } catch {
+        if (epoch === tagEpoch) tagMessage(unknownWrite);
+      }
+    }
+    async function cancelTagAction() {
+      const epoch = nextTagAction();
+      try {
+        const res = await fetch("/canceltag",{method:"POST",signal:AbortSignal.timeout(5000)});
+        if (!res.ok) throw Error();
+        if (epoch === tagEpoch) tagMessage("Reader returned to passive scanning. Completed writes are unchanged.");
+      } catch {
+        if (epoch === tagEpoch) tagMessage("Could not confirm cancellation. Keep tags away and check the reader.");
+      }
     }
 
     function armReadTag() {
+      const epoch = nextTagAction();
       document.getElementById("message").innerHTML = "<label class=\"msg\">Present a tag to read it...</label>";
       var xhr = new XMLHttpRequest();
       xhr.onreadystatechange = function () {
+          if (epoch !== tagEpoch) return;
         if (this.readyState == 4) {
           if (this.status == 200) {
             if (readPollTimer) clearInterval(readPollTimer);
@@ -617,8 +682,10 @@ static const char indexData[] PROGMEM = R"==(<!DOCTYPE html>
       return null;
     }
     function pollReadResult() {
+      const epoch = tagEpoch;
       var xhr = new XMLHttpRequest();
       xhr.onreadystatechange = function () {
+          if (epoch !== tagEpoch) return;
         if (this.readyState == 4 && this.status == 200) {
           var r;
           try { r = JSON.parse(this.responseText); } catch (e) { return; }
@@ -645,6 +712,7 @@ static const char indexData[] PROGMEM = R"==(<!DOCTYPE html>
           document.getElementById("message").innerHTML = "<label class=\"msg\">Read tag " + r.tagId +
             (r.printerType ? " (written by: " + r.printerType + ")" : "") + "</label>";
           setTimeout(function () {
+          if (epoch !== tagEpoch) return;
             document.getElementById("message").innerHTML = "<label class=\"msg\">&nbsp;</label>";
           }, 6000);
         }
@@ -1313,7 +1381,7 @@ SOFTWARE.
         </tr>
       </table>
       <br>
-      <div id="message"><label class="msg">&nbsp;</label></div>
+      <div id="message" role="status" aria-live="polite"><label class="msg">&nbsp;</label></div>
       <br>
       <div class="mv-action-row">
         <input type="submit" class="btn" value="Reset" onClick="clearCache()">

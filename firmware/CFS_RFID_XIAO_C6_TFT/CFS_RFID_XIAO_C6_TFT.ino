@@ -413,7 +413,16 @@ static void handleTftTransfer() {
   noteDisplayActivity();
   webServer.send(200,"text/plain","OK");
 }
+// Retain the last one-shot result independently of subsequent TFT changes.
+static String writeTicket;
+static const char *writeOutcome = nullptr;
+
 void screenStatus(const String &mode) {
+  if (writeTicket.length() && !writeOutcome) {
+    if (mode == "WRITE COMPLETE") writeOutcome = "complete";
+    else if (mode == "WRITE ERROR" || mode == "RFID ERROR") writeOutcome = "failed";
+    else if (mode == "READY" || mode == "READY TO READ") writeOutcome = "cancelled";
+  }
   if (mode=="READY TO WRITE" || mode=="READY TO READ" || mode=="WRITE COMPLETE" || mode=="WRITE ERROR") {
     smScanId = "0";
     scanUid = "";
@@ -1481,6 +1490,13 @@ void setup()
   webServer.on("/spooldata", HTTP_POST, handleSpoolData);
   webServer.on("/readtag", HTTP_POST, handleReadTag);
   webServer.on("/writetag", HTTP_POST, handleWriteTag);
+  webServer.on("/writeresult", HTTP_GET, []() {
+    webServer.sendHeader("Cache-Control", "no-store");
+    if (!writeTicket.length() || webServer.arg("id") != writeTicket)
+      return webServer.send(404, "text/plain", "unknown");
+    webServer.send(200, "text/plain", writeOutcome ? writeOutcome :
+                   (rfidAction == RfidAction::Write ? "waiting" : "unknown"));
+  });
   webServer.on("/canceltag", HTTP_POST, handleCancelTag);
   webServer.on("/rfid/status", HTTP_GET, []() {
     webServer.sendHeader("Cache-Control", "no-store");
@@ -2293,6 +2309,9 @@ void handleWriteTag() {
   if(!writeSelectionApplied) {
     webServer.send(409,"text/plain","Apply filament selection before arming write");return;
   }
+  writeTicket = String(esp_random(), HEX) + "-" + String(esp_random(), HEX);
+  writeOutcome = nullptr;
+  webServer.sendHeader("X-Write-ID", writeTicket);
   rfidAction=RfidAction::Write;
   readArmed=false;
   previewUntil=0;
