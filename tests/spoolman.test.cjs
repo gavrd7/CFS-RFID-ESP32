@@ -382,3 +382,15 @@ test('different colour opens an unsaved variant and retains roll fields',async()
   assert.equal(get('Remaining').value,'0');
   assert.equal(get('Location').value,'Dry box');
 });
+test('shared record links label each destination and name icon-only buttons',()=>{
+  const c=setup(),items=[],node={append:a=>items.push(a)};
+  vm.runInContext("api='https://lan/prefix/api/v1'",c);
+  for(const kind of ['spool','filament','vendor']) c.recordLink(node,kind,10);
+  assert.deepEqual(items.map(a=>a.textContent),['Open Spool','Open Filament','Open Vendor']);
+  c.recordLink(node,'spool',10,true);
+  const icon=items[3];
+  assert.equal(icon.className,'smRecordIcon');
+  assert.match(icon.ariaLabel,/Open Spool #10/);
+  assert.equal(icon.href,items[0].href);
+  assert.equal(icon.rel,'noopener noreferrer');
+});

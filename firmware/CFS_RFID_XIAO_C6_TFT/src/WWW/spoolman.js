@@ -1,6 +1,9 @@
 
 const el = id => document.getElementById('sm' + id);
 const panel = el('Dialog');
+// Reuse the licensed home icon offline without duplicating SVG element IDs.
+const logo = el('Open').querySelector?.('svg');
+if (logo) panel.style.setProperty('--smLogo','url("data:image/svg+xml,'+encodeURIComponent(logo.outerHTML)+'")');
 const pages = ['Lookup','Read','Catalogue','Profiles','Write','Settings'];
 let activePage = 'Settings', selectedFilament = null, profilesReady = false;
 function layoutEditor() {
@@ -301,7 +304,7 @@ async function search(index) {
         btn.onclick=click;
         cell.append(btn);
       }
-      recordLink(cell,kind.toLowerCase(),row.id,'Open in Spoolman');
+      recordLink(cell,kind.toLowerCase(),row.id,true);
       if (kind==='Vendor') {
         button('Use manufacturer',()=>{
           if (!profilesReady) return notice('Local profiles are still loading.');
@@ -518,13 +521,17 @@ action('Push',async () => {
   if (originalWeight) el('Initial').value=originalWeight;
   notice('Created filament #'+created.id+'. You can now create a spool.');
 });
-function recordLink(node,type,id,title) {
+function recordLink(node,type,id,iconOnly=false,showId=false) {
   if (!api || !id || !node.append) return;
   const a=document.createElement('a');
   a.href=api.slice(0,-7)+'/'+type+'/show/'+encodeURIComponent(id);
   a.target='_blank';
   a.rel='noopener noreferrer';
-  a.textContent=title || type+' #'+id;
+  const label='Open '+type[0].toUpperCase()+type.slice(1);
+  a.title=label+' #'+id+' in Spoolman (new tab)';
+  a.ariaLabel=a.title;
+  a.className=iconOnly?'smRecordIcon':'smRecordLink';
+  if(!iconOnly) a.textContent=label+(showId?' #'+id:'');
   node.append(a);
 }
 function links(where,f,spool) {
@@ -829,7 +836,7 @@ action('Create',async () => {
   const link=count===1 && current && !el('link').hidden && generation===startScan;
   if(link) { el('target').value=ids[0]; navigate('Lookup'); }
   notice('Created '+count+' spool(s). '+(link?'Review the tag link separately.':'Tag links are unchanged.'));
-  for(const created of ids) recordLink(el('Notice'),'spool',created,' #'+created);
+  for(const created of ids) recordLink(el('Notice'),'spool',created,false,ids.length>1);
 });
 
 async function openSpoolman() {

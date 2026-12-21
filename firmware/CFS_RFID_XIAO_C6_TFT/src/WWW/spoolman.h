@@ -24,6 +24,17 @@ R"SM(
     #smLocalEditor #smEditor[data-raw-only="true"] > table:first-child tr:not(:first-child),
     #smLocalEditor #smEditor[data-raw-only="true"] :is(#smExternal,#smMatch){display:none}
     #smDialog a{color:#86cfff;text-decoration:underline;text-underline-offset:3px}
+    #smDialog #smTitle,#smDialog .smLinks{align-items:center}
+    #smDialog #smTitle{display:flex;gap:9px}
+    #smTitle::before,.smLinks:not(:empty)::before,.smRecordIcon::before{content:"";background:var(--smLogo) center/contain no-repeat;width:26px;height:26px;flex:none}
+    #smTitle::before,.smRecordIcon::before{width:32px;height:32px}
+    #smDialog a.smRecordIcon{display:inline-flex;align-items:center;justify-content:center;justify-self:center;background:var(--panel2);border:1px solid var(--border);border-radius:10px;width:44px;height:44px}
+    #smDialog a.smRecordIcon:is(:hover,:focus-visible){border-color:var(--accent);background:#304660}
+    #smDialog .smRecordLink{display:inline-flex;align-items:center;min-height:36px}
+    #smNotice .smRecordLink{margin-inline:6px;gap:6px}
+    #smNotice .smRecordLink::before{content:"";background:var(--smLogo) center/contain no-repeat;width:22px;height:22px}
+    #smDialog .smColourRow{display:grid;grid-template-columns:minmax(46px,25%) minmax(0,1fr);align-items:center;gap:8px;max-width:360px;margin-bottom:6px}
+    #smDialog #smPicker,#smDialog #smHex{box-sizing:border-box;width:100%;min-width:0;height:44px;margin:0}
     #smDialog .smLinks{display:flex;gap:12px;flex-wrap:wrap;justify-content:center;margin:8px 0}
     #smDialog #smResults td{border-bottom:1px solid var(--border);vertical-align:middle}
     #smDialog #smResults td:first-child{width:53%}
@@ -169,7 +180,7 @@ R"SM(
         <tr><td><label for="smVendor">Spoolman vendor ID</label></td><td><div class="smInline"><input type="text" id="smVendor" readonly placeholder="Select manufacturer"><button type="button" class="btn" id="smChooseVendor">Find vendor</button></div><select hidden aria-label="Vendor matches" id="smVendors"></select></td></tr>
         <tr><td><label for="smName">Product name</label></td><td><input type="text" id="smName" maxlength="64"></td></tr>
         <tr><td><label for="smMaterial">Exact material</label></td><td><input type="text" id="smMaterial" maxlength="64"></td></tr>
-        <tr><td><label for="smHex">Colour (hex)</label></td><td><div class="smInline"><input aria-label="Colour picker" type="color" id="smPicker"><input type="text" id="smHex" placeholder="RRGGBB or RRGGBBAA" maxlength="9"></div><label>Opacity <input id="smOpacity" type="range" min="0" max="255" value="255"><span id="smAlpha">100%</span></label></td></tr>
+        <tr><td><label for="smHex">Colour (hex)</label></td><td><div class="smColourRow"><input aria-label="Colour picker" type="color" id="smPicker"><input type="text" id="smHex" placeholder="RRGGBB or RRGGBBAA" maxlength="9"></div><label>Opacity <input id="smOpacity" type="range" min="0" max="255" value="255"><span id="smAlpha">100%</span></label></td></tr>
         <tr><td><label for="smDiameter">Diameter (mm)</label></td><td><input type="text" id="smDiameter" maxlength="64"></td></tr>
         <tr><td><label for="smDensity">Density (g/cm³)</label></td><td><input type="text" id="smDensity" maxlength="64"></td></tr>
       </table>
