@@ -524,7 +524,11 @@ action('Push',async () => {
 function recordLink(node,type,id,iconOnly=false,showId=false) {
   if (!api || !id || !node.append) return;
   const a=document.createElement('a');
-  a.href=api.slice(0,-7)+'/'+type+'/show/'+encodeURIComponent(id);
+  // The Library client has no /vendor/show/:id compatibility route.
+  const key=encodeURIComponent(id);
+  a.href=api.slice(0,-7)+(type==='vendor'
+    ? '/?view=manufacturers&sel=vendor:'+key
+    : '/'+type+'/show/'+key);
   a.target='_blank';
   a.rel='noopener noreferrer';
   const label='Open '+type[0].toUpperCase()+type.slice(1);

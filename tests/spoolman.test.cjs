@@ -329,7 +329,7 @@ test('scanned filament independent of home fields and links preserve proxy path'
   await get('ScanRoll').onclick();
   assert.equal(get('Name').value,'Matte');assert.equal(get('Initial').value,'750');
   assert.equal(get('Remaining').value,'');
-  assert.equal(get('WriteLinks').child.href,'https://lan/prefix/vendor/show/9');
+  assert.equal(get('WriteLinks').child.href,'https://lan/prefix/?view=manufacturers&sel=vendor:9');
   assert.equal(vm.runInContext('grams(21.6000000000023)',c),'21.6');
 });
 test('edit one pressure setting independently of every other material value',()=>{
@@ -392,5 +392,8 @@ test('shared record links label each destination and name icon-only buttons',()=
   assert.equal(icon.className,'smRecordIcon');
   assert.match(icon.ariaLabel,/Open Spool #10/);
   assert.equal(icon.href,items[0].href);
+  assert.equal(items[1].href,'https://lan/prefix/filament/show/10');
+  c.recordLink(node,'vendor',1,true);
+  assert.equal(items[4].href,'https://lan/prefix/?view=manufacturers&sel=vendor:1');
   assert.equal(icon.rel,'noopener noreferrer');
 });
