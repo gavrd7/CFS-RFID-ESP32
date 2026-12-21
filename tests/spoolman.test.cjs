@@ -3,10 +3,10 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const vm = require('node:vm');
 const page = require('node:fs').readFileSync('firmware/CFS_RFID_XIAO_C6_TFT/src/WWW/spoolman.h','utf8');
-const script = page.split('<script type="module">')[1].split('</script>')[0];
+const script = require('node:fs').readFileSync('firmware/CFS_RFID_XIAO_C6_TFT/src/WWW/spoolman.js','utf8');
 function setup() {
   const nodes = {};
-  const ctx = vm.createContext({URL, URLSearchParams, AbortSignal, setTimeout:fn=>fn(), clearTimeout, location:{hash:""}, document:{
+  const ctx = vm.createContext({URL, URLSearchParams, AbortSignal, setTimeout:fn=>fn(), clearTimeout, location:{hash:""}, document:{createElement:()=>({}),
     getElementById: id => nodes[id] ||= {style:{},get value(){return this.v??'';},set value(v){this.v=id==='smBar'?Number(v):String(v);},append(child){this.child=child;},setAttribute(k,v){this[k]=v;}}
   }});
   vm.runInContext(script,ctx);
@@ -231,7 +231,7 @@ test('home toolbar places a single offline Spoolman button after Settings', () =
 
 test('search submits product, manufacturer then material and renders matching spools',async()=>{
   const c=setup(), get=id=>c.document.getElementById('sm'+id), calls=[], buttons=[];
-  c.document.createElement=()=>({});
+  c.document.createElement=()=>({append:b=>buttons.push(b)});
   Object.assign(get('Results'),{replaceChildren(){},insertRow:()=>({insertCell:()=>({append:b=>buttons.push(b)})})});
   get('Kind').value='Spool';
   get('Query').value='PLA';
@@ -275,4 +275,74 @@ test('template creation retains independent parameters, rejects duplicates and f
   assert.throws(()=>c.cloneMaterial([source,added],source,fields),/Already present/);
   assert.ok(!c.compatible({material:'PLA-CF',diameter:1.75},source.base));
   assert.ok(c.compatible({material:'PLA+',diameter:1.75},source.base));
+});
+
+test('distributed browser module matches editable source',()=>{
+  const header=require('node:fs').readFileSync('firmware/CFS_RFID_XIAO_C6_TFT/src/WWW/spoolman_js.h','utf8');
+  const bytes=Buffer.from(header.split('= {')[1].match(/\d+/g).map(Number));
+  assert.equal(require('node:zlib').gunzipSync(bytes).toString(),script);
+});
+test('larger catalogue pages stay in four-row reader batches and retain fallback field',async()=>{
+  const c=setup(),get=id=>c.document.getElementById('sm'+id),pages=[];
+  c.document.createElement=()=>({append(){}});
+  Object.assign(get('Results'),{replaceChildren(){},insertRow:()=>({insertCell:()=>({append(){}})})});
+  get('Kind').value='Spool';get('Limit').value='12';get('Field').value='all';get('Query').value='Elegoo';
+  c.request=async(_,b,op,opts)=>{
+    if(opts.field==='name') return [];
+    pages.push(opts.field+opts.page);
+    return [row,row,row,row];
+  };
+  await c.search(0);await c.search(1);
+  assert.deepEqual(pages,['brand0','brand1','brand2','brand3','brand4','brand5']);
+  assert.match(get('Feedback').textContent,/12 shown/);
+});
+test('measured, used, remaining and full fill with optional spool data',()=>{
+  const c=setup(),get=id=>c.document.getElementById('sm'+id);
+  for(const [key,value] of Object.entries({Fill:'measured',Tare:154,Initial:1000,Remaining:354,Price:0,Lot:'AB',Location:'Dry box'})) get(key).value=value;
+  const b=c.spoolBody(9);
+  assert.equal(b.remaining_weight,200);assert.equal(b.price,0);assert.equal(b.lot_nr,'AB');
+  get('Fill').value='used';assert.equal(c.spoolBody(9).remaining_weight,646);
+  get('Fill').value='full';assert.equal(c.spoolBody(9).remaining_weight,1000);
+  get('Fill').value='remaining';assert.equal(c.spoolBody(9).remaining_weight,354);
+  get('Fill').value='measured';get('Tare').value='';
+  assert.throws(()=>c.spoolBody(9),/empty spool/);
+});
+test('stop a multi-roll submission on an ambiguous result',async()=>{
+  const c=setup(),get=id=>c.document.getElementById('sm'+id);
+  vm.runInContext("api='https://lan/api/v1';draftId=3",c);
+  get('Initial').value=1000;get('Count').value=3;get('Fill').value='full';
+  c.confirm=()=>true;
+  let posts=0;
+  c.request=async(_,body,op)=>{
+    if(op==='getFilament')return row.filament;
+    if(++posts===2)throw Error('Timeout');
+    return row;
+  };
+  await get('Create').onclick();
+  assert.equal(posts,2);
+  assert.match(get('Notice').textContent,/Confirmed 1 of 3/);
+});
+test('scanned filament independent of home fields and links preserve proxy path',async()=>{
+  const c=setup(),get=id=>c.document.getElementById('sm'+id);
+  vm.runInContext("api='https://lan/prefix/api/v1';current='0000ABCD';profilesReady=true",c);
+  c.details('0000ABCD',{...row,initial_weight:750,remaining_weight:51,filament:{...row.filament,vendor:{name:'Elegoo',id:9}}});
+  await get('ScanRoll').onclick();
+  assert.equal(get('Name').value,'Matte');assert.equal(get('Initial').value,'750');
+  assert.equal(get('Remaining').value,'');
+  assert.equal(get('WriteLinks').child.href,'https://lan/prefix/vendor/show/9');
+  assert.equal(vm.runInContext('grams(21.6000000000023)',c),'21.6');
+});
+test('edit one pressure setting independently of every other material value',()=>{
+  const c=setup(), record={base:{density:1.26,diameter:'1.75',minTemp:190,maxTemp:230},kvParam:{pressure_advance:'0.03',filament_density:'1.24'}};
+  const edit={group:'Slicer',key:'pressure_advance',input:{value:'0.04'},original:'0.03',value:'0.03'};
+  const {copy,changes}=c.revisedMaterial(record,[edit]);
+  assert.equal(changes.length,1);assert.equal(copy.kvParam.pressure_advance,'0.04');
+  assert.equal(copy.kvParam.filament_density,'1.24');assert.equal(record.kvParam.pressure_advance,'0.03');
+});
+test('hex and opacity round trip',()=>{
+  const c=setup(),get=id=>c.document.getElementById('sm'+id);
+  get('Hex').value='#09090980';c.syncColour();
+  assert.equal(get('Opacity').value,'128');
+  get('Opacity').value=255;get('Opacity').oninput();
+  assert.equal(get('Hex').value,'090909');
 });

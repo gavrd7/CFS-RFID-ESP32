@@ -251,6 +251,16 @@ static bool catalogue(WebServer &web) {
   job.url = base + "/api/v1/";
   job.payload = "";
   job.removeTag = false;
+  if (op == "external") {
+    String query = web.arg("q");
+    if (!query.length() || query.length() > 180) return false;
+    job.url += "external/filament/search?limit=12&query=" + encode(query);
+    return true;
+  }
+  if (op == "spoolFields" || op == "filamentFields") {
+    job.url += op == "spoolFields" ? "field/spool" : "field/filament";
+    return true;
+  }
   if (op == "findSpool" || op == "findFilament" || op == "findVendor") {
     String query = web.arg("q");
     int page = web.arg("page").toInt();
@@ -271,11 +281,11 @@ static bool catalogue(WebServer &web) {
   bool spool = op == "newSpool";
   if (!spool && op != "newFilament") return false;
   String data = web.arg("data");
-  if (data.length() > 1024) return false;
+  if (data.length() > 4096) return false;
   cJSON *obj = cJSON_Parse(data.c_str());
   if (!cJSON_IsObject(obj)) { cJSON_Delete(obj); return false; }
-  const char *keys = spool ? "|filament_id|initial_weight|remaining_weight|" :
-      "|vendor_id|material|name|diameter|density|color_hex|";
+  const char *keys = spool ? "|filament_id|initial_weight|remaining_weight|spool_weight|location|lot_nr|price|comment|first_used|last_used|extra|" :
+      "|vendor_id|material|name|diameter|density|color_hex|weight|price|article_number|spool_weight|comment|settings_extruder_temp|settings_bed_temp|external_id|multi_color_hexes|multi_color_direction|extra|";
   bool valid = true;
   for (cJSON *p = obj->child; p; p = p->next) {
     String key = p->string;

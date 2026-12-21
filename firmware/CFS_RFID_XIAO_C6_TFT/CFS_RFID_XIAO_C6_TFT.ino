@@ -57,6 +57,7 @@ Adafruit_ST7789 tft(TFT_CS_PIN, TFT_DC_PIN, TFT_RST_PIN);
 MFRC522::MIFARE_Key key;
 MFRC522::MIFARE_Key ekey;
 #include "src/spoolman_client.h"
+#include "src/WWW/spoolman_js.h"
 WebServer webServer(80);
 AES aes;
 File upFile;
@@ -1451,6 +1452,11 @@ void setup()
 
   webServer.on("/config", HTTP_GET, handleConfig);
   Spoolman::install(webServer, scanUid, smScanId);
+  webServer.on("/spoolman.js", HTTP_GET, []() {
+    webServer.sendHeader("Content-Encoding","gzip");
+    webServer.sendHeader("Cache-Control","no-store");
+    webServer.send_P(200, "application/javascript", reinterpret_cast<const char *>(spoolmanJS), sizeof(spoolmanJS));
+  });
   webServer.on("/spoolman", HTTP_GET, []() {
     webServer.sendHeader("Location", "/#spoolman");
     webServer.send(302, "text/plain", "");
