@@ -397,3 +397,28 @@ test('shared record links label each destination and name icon-only buttons',()=
   assert.equal(items[4].href,'https://lan/prefix/?view=manufacturers&sel=vendor:1');
   assert.equal(icon.rel,'noopener noreferrer');
 });
+for(const kind of ['Spool','Filament']) test(kind+' catalogue retains rows across slow batches',async()=>{
+  const c=setup(),get=id=>c.document.getElementById('sm'+id),calls=[];
+  let shown=0;
+  Object.assign(get('Results'),{replaceChildren(){shown=0;},insertRow(){shown++;return {insertCell:()=>({append(){}})};}});
+  c.document.createElement=()=>({append(){}});
+  get('Kind').value=kind;
+  get('Limit').value='20';
+  get('Query').value=kind==='Filament'?'eryone':'';
+  get('Field').value=kind==='Filament'?'brand':'name';
+  c.request=async(_,body,op,opts)=>{
+    assert.equal(body,null);
+    assert.equal(op,'find'+kind);
+    assert.equal(opts.q,get('Query').value);
+    assert.equal(opts.field,get('Field').value);
+    assert.equal(shown,opts.page*4);
+    calls.push(opts.page);
+    if(calls.length===2 || (kind==='Filament' && opts.page===1))
+      throw Object.assign(Error('timed out'),{name:'TimeoutError'});
+    return Array(4).fill(kind==='Spool'?row:row.filament);
+  };
+  await c.search(0);
+  assert.deepEqual(calls,kind==='Spool'?[0,1,1,2,3,4]:[0,1,1]);
+  assert.equal(shown,kind==='Spool'?20:4);
+  assert.match(get('Feedback').textContent,kind==='Spool'?/20 shown/:/4 shown · Incomplete/);
+});

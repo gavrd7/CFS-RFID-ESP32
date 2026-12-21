@@ -31,7 +31,7 @@ function navigate(to) {
   el('Help').textContent = {
     Lookup:'Tap once to look up a UID. Linking or unlinking changes the Spoolman association only. It does not write the physical tag.',
     Read:'Inspect a filament, save a reader profile or prepare a physical tag. Add spool creates another roll of this filament.',
-    Catalogue:'Search by name or ID. Press Enter or Search. Leave the box empty to browse four results at a time.',
+    Catalogue:'Search by name or ID. Press Enter or Search. Leave the box empty to browse the selected number of rows.',
     Profiles:'Save a link between a Spoolman filament and a reader material. No spool, tag or printer is changed.',
     Write:'A filament is a product. A spool is one physical roll. Choose an existing filament first to avoid duplicates.',
     Settings:'Test and enable connects this session. Save Settings remembers the address. Standalone mode sends passive scans to this server even after you disconnect the page.'
@@ -252,43 +252,7 @@ action('Unlink',async () => {
   show('Unlinked tag · '+uid);
 });
 let searchVersion = 0, lastField='name';
-async function search(index) {
-  const kind = val('Kind'), q = val('Query'), epoch = session, version = ++searchVersion;
-  const limit=Number(val('Limit')) || 4;
-  const field = kind==='Vendor' ? 'name' : val('Field');
-  const id = /^#?\d+$/.test(q) && kind!=='Vendor' ? Number(q.replace('#','')) : 0;
-  const active = () => epoch===session && version===searchVersion;
-  el('Results').replaceChildren();
-  el('Prev').hidden = el('Next').hidden = true;
-  el('Feedback').textContent = 'Searching Spoolman…';
-  try {
-    let rows, used = field;
-    if (id) {
-      const item = await request(api+'/'+kind.toLowerCase()+'/'+id,null,kind==='Spool'?'preview':'getFilament');
-      rows = item.archived ? [] : [item];
-    } else {
-      const fields = field==='all' && q ? ['name','brand','material'] : [field];
-      for (used of (index ? [lastField] : fields)) {
-        rows=[];
-        for(let i=0;i<limit;i+=4) {
-          el('Feedback').textContent='Searching Spoolman… '+rows.length+' of '+limit;
-          const batch=await request(api+'/info',null,'find'+kind,{q,page:(index*limit+i)/4,field:used});
-          if(!active()) return;
-          if(!Array.isArray(batch)) throw Error('Unexpected response from Spoolman');
-          rows.push(...batch);
-          if(batch.length<4) break;
-        }
-        lastField=used;
-        if (rows.length || index) break;
-      }
-    }
-    if (!active()) return;
-    page = index;
-    el('Prev').hidden = !page;
-    el('Next').hidden = rows.length<limit;
-    el('Feedback').textContent = rows.length ? 'Page '+(page+1)+' · '+rows.length+' shown'+
-      (q && !id && kind!=='Vendor' ? ' · '+({name:'Product name',brand:'Manufacturer',material:'Material'})[used] : '') :
-      index ? 'End of results. Choose Previous.' : 'No matches. Try one word, a numeric ID or leave the box empty to browse.';
+function appendResults(kind,rows) {
     for (const row of rows) {
       const line = el('Results').insertRow();
       line.insertCell().textContent = kind==='Spool' ? describe(row) :
@@ -328,9 +292,61 @@ async function search(index) {
         });
       } else button('Add spool',()=>{ select(); choose('Write'); });
     }
+}
+async function search(index) {
+  const kind = val('Kind'), q = val('Query'), epoch = session, version = ++searchVersion;
+  const limit=Number(val('Limit')) || 4;
+  const field = kind==='Vendor' ? 'name' : val('Field');
+  const id = /^#?\d+$/.test(q) && kind!=='Vendor' ? Number(q.replace('#','')) : 0;
+  const active = () => epoch===session && version===searchVersion;
+  el('Results').replaceChildren();
+  el('Prev').hidden = el('Next').hidden = true;
+  let shown=0;
+  el('Feedback').textContent = 'Searching Spoolman…';
+  try {
+    let rows, used = field;
+    async function readPage(url,op,params) {
+      try { return await request(url,null,op,params); }
+      catch(e) {
+        if(!active() || e.name!=='TimeoutError') throw e;
+        el('Feedback').textContent=(rows?.length||0)+' shown · Reader timed out. Retrying this search once…';
+        return request(url,null,op,params);
+      }
+    }
+    if (id) {
+      const item = await readPage(api+'/'+kind.toLowerCase()+'/'+id,kind==='Spool'?'preview':'getFilament');
+      rows = item.archived ? [] : [item];
+      if(active()) appendResults(kind,rows);
+    } else {
+      const fields = field==='all' && q ? ['name','brand','material'] : [field];
+      for (used of (index ? [lastField] : fields)) {
+        rows=[];
+        for(let i=0;i<limit;i+=4) {
+          el('Feedback').textContent='Searching Spoolman… '+rows.length+' of '+limit;
+          const batch=await readPage(api+'/info','find'+kind,{q,page:(index*limit+i)/4,field:used});
+          if(!active()) return;
+          if(!Array.isArray(batch)) throw Error('Unexpected response from Spoolman');
+          appendResults(kind,batch);
+          shown+=batch.length;
+          rows.push(...batch);
+          if(batch.length<4) break;
+        }
+        lastField=used;
+        if (rows.length || index) break;
+      }
+    }
+    if (!active()) return;
+    page = index;
+    el('Prev').hidden = !page;
+    el('Next').hidden = rows.length<limit;
+    el('Feedback').textContent = rows.length ? 'Page '+(page+1)+' · '+rows.length+' shown'+
+      (q && !id && kind!=='Vendor' ? ' · '+({name:'Product name',brand:'Manufacturer',material:'Material'})[used] : '') :
+      index ? 'End of results. Choose Previous.' : 'No matches. Try one word, a numeric ID or leave the box empty to browse.';
   } catch(e) {
     if (active()) {
-      el('Feedback').textContent='Search failed · '+e.message;
+      page=index;
+      const reason=e.name==='TimeoutError'?'Reader timed out twice. Check the reader connection.':e.message;
+      el('Feedback').textContent=(shown?'Page '+(index+1)+' · '+shown+' shown · Incomplete · ':'Search failed · ')+reason;
       el('Prev').hidden=!page;
     }
   }
@@ -950,6 +966,8 @@ async function request(url, body, operation, extras={}) {
   const path = new URL(route, 'http://reader');
   const [, resource, id] = path.pathname.split('/');
   const op = operation || (body ? 'link' : id ? 'preview' : resource);
+  // Catalogue reads can wait for a slow reader. Keep mutation deadlines unchanged.
+  const timeout=!body && ['findSpool','findFilament','findVendor','preview','getFilament'].includes(op)?16000:4000;
   const params = new URLSearchParams({...extras, data:body ? JSON.stringify(body) : "", base, op, scan:lastScan, id:id || '', uid:body?.uid || path.searchParams.get('tag') || ''});
   const pause = () => new Promise(resolve => setTimeout(resolve, 300));
   const active = () => {
@@ -958,7 +976,7 @@ async function request(url, body, operation, extras={}) {
   for (let i = 0; i < 80; i++) {
     active();
     const start = await fetch('/spoolman/request', {method:'POST', headers:{'X-Spoolman':'1'},
-      body:params, signal:AbortSignal.timeout(4000)});
+      body:params, signal:AbortSignal.timeout(timeout)});
     if (start.status === 429 && !body) { await pause(); continue; }
     if (start.status !== 202) throw Error(await start.text() || 'Reader request failed');
     const ticket = await start.text();
@@ -966,7 +984,7 @@ async function request(url, body, operation, extras={}) {
       await pause();
       active();
       const response = await fetch('/spoolman/result?ticket=' + encodeURIComponent(ticket),
-        {cache:'no-store',signal:AbortSignal.timeout(4000)});
+        {cache:'no-store',signal:AbortSignal.timeout(timeout)});
       if (response.status === 202) continue;
       if (response.status === 404 && ['preview','getFilament'].includes(op)) throw Error('No record with that ID.');
       if (response.status === 409 && op==='link') throw Error('Tag already linked. Check Spoolman.');
