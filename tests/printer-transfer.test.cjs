@@ -141,3 +141,25 @@ test('whole database blocks all writes on conflict, duplicate, cancellation or f
     if(s.corrupt)assert.match(s.get('mmMessage').textContent,/readback mismatch/);
   }
 });
+test('printer backup only downloads live data and never replaces the reader',async()=>{
+  const s=setup(),before=serialize(s.disk);
+  let download;
+  s.c.mmMsg=()=>{};
+  s.c.downloadSnapshot=(data,name)=>{download=[data,name];};
+  await s.c.downloadPrinterDb();
+  assert.deepEqual(download,[serialize(s.live),'printer_material_database.json']);
+  assert.equal(serialize(s.disk),before);
+  assert.equal(s.c.jsonDb,before);
+  assert.deepEqual(s.posts,[]);
+});
+test('pull review identifies lost and changed records before saving',async()=>{
+  const s=setup();
+  s.live.result.list[0].base.rank++;
+  let review;
+  s.c.reviewTransfer=async(...args)=>{review=args;return false;};
+  await s.c.syncLiveFromPrinter();
+  assert.match(review[0],/Removed from reader: 1\n#99999 Example Test PLA/);
+  assert.match(review[0],/Replaced on reader: 1\n#00001 Generic PLA/);
+  assert.equal(review[4],2);
+  assert.deepEqual(s.posts,[]);
+});

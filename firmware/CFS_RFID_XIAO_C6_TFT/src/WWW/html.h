@@ -755,7 +755,29 @@ static const char indexData[] PROGMEM = R"==(<!DOCTYPE html>
       if(!res.ok) throw Error(text.slice(0,220)||'HTTP '+res.status);
       return {text,ticket:res.headers.get('X-Review')};
     }
-    function reviewTransfer(description,button,backup) {
+    function syncReview(local,live,host) {
+      const rows=new Map(live.result.list.map(row=>[row.base.id,row]));
+      const removed=[],changed=[];
+      for(const row of local.result.list){
+        const {id,brand,name}=row.base, next=rows.get(id);
+        if(!sameDb(row,next)) (next?changed:removed).push('#'+id+' '+brand+' '+name);
+        rows.delete(id);
+      }
+      return {loss:removed.length+changed.length,description:[
+        'Copy '+live.result.count+' materials from '+host+' to the reader? The printer stays unchanged.',
+        'New on reader: '+rows.size,
+        'Removed from reader: '+removed.length,...removed,
+        'Replaced on reader: '+changed.length,...changed,
+        'Cancel and push any reader changes you want to keep first.'
+      ].join('\n')};
+    }
+    function reviewTransfer(description,button,backup,reader=false,loss=0) {
+      const check=dbEl('transferLoss'), confirm=dbEl('transferConfirm');
+      check.parentElement.hidden=!loss;
+      check.checked=false;
+      confirm.disabled=!!loss;
+      check.onchange=()=>{confirm.disabled=!!loss&&!check.checked;};
+      dbEl('transferDownload').textContent=reader?'Download current reader database':'Download current printer database';
       const modal=dbEl('transferReview');
       dbEl('transferDescription').textContent=description;
       dbEl('transferConfirm').textContent=button;
@@ -765,7 +787,7 @@ static const char indexData[] PROGMEM = R"==(<!DOCTYPE html>
       modal.showModal();
       return new Promise(resolve=>{modal.onclose=()=>{
         URL.revokeObjectURL(url);
-        resolve(modal.returnValue==='confirm');
+        resolve(modal.returnValue==='confirm' && (!loss||check.checked));
       };});
     }
     async function guardedTransfer(push,statusTarget) {
@@ -794,7 +816,8 @@ static const char indexData[] PROGMEM = R"==(<!DOCTYPE html>
         await unchanged();
         if(!push){
           if(!sameDb(live,JSON.parse(initial))){
-            if(!await reviewTransfer('Replace the reader database with '+live.result.count+' materials from '+host+'? Local-only records and edits will be replaced. Download the reader backup first. The printer stays unchanged.','Replace reader database',initial))
+            const review=syncReview(JSON.parse(initial),live,host);
+            if(!await reviewTransfer(review.description,'Replace reader database',initial,true,review.loss))
               return report('Sync cancelled.');
             await unchanged();
             const fresh=await transferText(base+'/getdb');
@@ -843,12 +866,29 @@ static const char indexData[] PROGMEM = R"==(<!DOCTYPE html>
         report((verified?'Pushed and verified. Reboot unconfirmed. ':sent?'Push failed or unconfirmed. Check the live file and .cfs.bak before retrying. ':push?'Push aborted. ':saving?'Sync failed. Reload and check reader storage. ':'Sync failed. ')+e.message,true);
       } finally {transferBusy=false;}
     }
+    async function downloadPrinterDb(){
+      if(transferBusy) return;
+      const host=dbEl('printer_host').value.trim();
+      if(!host) return mmMsg('Set the printer host in Settings first.',true);
+      transferBusy=true;
+      try {
+        mmMsg('Reading printer database…');
+        const raw=await transferText(pushAgentBase()+'/getdb');
+        checkedDb(raw.text);
+        downloadSnapshot(raw.text,'printer_material_database.json');
+        mmMsg('Printer download started. Both databases are unchanged.');
+      } catch(e) { dbEl('mmMessage').textContent='Printer download failed. '+e.message; }
+      finally {transferBusy=false;}
+    }
     function saveSyncBackup() {
       const data=localStorage.getItem('cfs.preSync');
       if(!data) return mmMsg('No previous sync backup in this browser.',true);
+      downloadSnapshot(data,'reader_before_sync.json');
+    }
+    function downloadSnapshot(data,filename) {
       const link=document.createElement('a');
       link.href=URL.createObjectURL(new Blob([data],{type:'application/json'}));
-      link.download='reader_before_sync.json';
+      link.download=filename;
       link.click();
       setTimeout(()=>URL.revokeObjectURL(link.href),30000);
     }
@@ -941,8 +981,8 @@ static const char indexData[] PROGMEM = R"==(<!DOCTYPE html>
       formData.append("fwfile", file);
       xhr.send(formData);
     }
-    function downloadCurrentDb() {
-      const status = document.getElementById("dstatus");
+    function downloadCurrentDb(target="dstatus") {
+      const status = document.getElementById(target);
       status.style.color = "";
       status.textContent = "Preparing local database download...";
       // Read the reader's current LittleFS database, not the printer DB or a
@@ -1459,8 +1499,8 @@ R"==(
                     <small style="display:block;text-align:center;opacity:0.7;line-height:1.5;">Download the reader's current local material_database.json as a backup.</small>
                   </div>
                   <div style="width:100%;display:flex;flex-direction:column;align-items:center;gap:10px;">
-                    <input id="pupload" type="button" class="btn" value="Sync From Printer" onClick="syncLiveFromPrinter('dstatus');" style="display:none;margin:0;">
-                    <small style="display:block;text-align:center;opacity:0.7;line-height:1.5;">Pull the live material database directly from the configured printer.</small>
+                    <input id="pupload" type="button" class="btn" value="Review replacement from printer" onClick="syncLiveFromPrinter('dstatus');" style="display:none;margin:0;">
+                    <small style="display:block;text-align:center;opacity:0.7;line-height:1.5;">Replacing the reader database discards local changes. Review the differences before confirming.</small>
                   </div>
                 </div>
                 <p id="dstatus" role="status" aria-live="polite" style="text-align:center;overflow-wrap:anywhere;line-height:1.4;margin:12px 18px 20px;"></p>
@@ -1500,10 +1540,18 @@ R"==(
           Template: <select id="mmTemplatePick"></select><br><br>
           <div class="mv-action-row">
             <input type="submit" class="btn" value="+ New From Template" onClick="newMaterialItem();">
-            <button type="button" class="btn" onclick="saveSyncBackup()">Download pre-sync backup</button>
-            <input id="mmSync" type="submit" class="btn" value="Sync Live From Printer" onClick="syncLiveFromPrinter();">
           </div>
-          <small style="display:block;opacity:0.7;margin:4px 0 10px;">Pull the live material database directly from the configured printer.</small>
+          <h3>Download a copy</h3>
+          <div class="mv-action-row">
+            <button type="button" class="btn" onclick="downloadCurrentDb('mmMessage')">Current reader database</button>
+            <button type="button" class="btn" onclick="downloadPrinterDb()">Current printer database</button>
+            <button type="button" class="btn" onclick="saveSyncBackup()">Previous reader backup</button>
+          </div>
+          <small>Downloads leave both databases unchanged. The previous backup is saved in this browser before a replacement.</small>
+          <div class="mv-action-row">
+            <input id="mmSync" type="submit" class="btn" value="Review replacement from printer" onClick="syncLiveFromPrinter();">
+          </div>
+          <small style="display:block;opacity:0.7;margin:4px 0 10px;">Replacing the reader database discards local changes. Review the differences before confirming.</small>
           <div class="mv-action-row"><label for="pushMaterial">Push to printer</label><select id="pushMaterial"></select></div>
           <small>Select one material or the whole database. Sync before editing existing records. The whole database merges additions and edits without deleting printer-only materials. Review before confirming.</small>
           <div class="mv-action-row mv-reboot-row">
@@ -1610,6 +1658,7 @@ R"==(
   <div style="padding:20px"><h2 id="transferTitle">Review material database</h2>
     <pre id="transferDescription" style="white-space:pre-wrap;overflow-wrap:anywhere;max-height:52vh;overflow:auto;text-align:left"></pre>
     <a id="transferDownload" style="color:#86cfff" download="material_database_before.json">Download current backup</a>
+    <div hidden><label><input type="checkbox" id="transferLoss"> I understand that the listed reader changes will be lost.</label></div>
     <form method="dialog" class="mv-action-row"><button class="btn" value="cancel" autofocus>Cancel</button>
     <button class="btn" id="transferConfirm" value="confirm">Confirm</button></form>
   </div>

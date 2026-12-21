@@ -582,3 +582,30 @@
     .mv-tools button:focus-visible { outline:2px solid #8ccbff; outline-offset:3px; }
     .mv-tools svg { display:block; width:32px; height:32px; padding:0; background:transparent; }
     #smOpen svg { width:36px; height:36px; }
+
+    @media (max-width:600px) {
+      /* Remove anonymous table cells around the stacked Settings fields. */
+      #cDialog .main > table, #cDialog tbody, #cDialog tr, #cDialog th {
+        display:block;
+        width:100%;
+        box-sizing:border-box;
+      }
+      #cDialog tr:first-child > td:first-child { display:none; }
+      #cDialog tr:first-child > td:nth-child(2) { display:block; width:100%; }
+      #cDialog tr:first-child br { display:none; }
+      #cDialog tr:first-child label {
+        display:flex!important;
+        justify-content:space-between;
+        align-items:center;
+        font-size:0;
+      }
+      #cDialog select, #cDialog tr > td:nth-child(2) .btn {
+        width:100%;
+        max-width:none;
+        box-sizing:border-box;
+        margin:8px 0;
+      }
+      #cDialog input, #cDialog select { font-size:16px; }
+      #transferReview .mv-action-row { display:grid; grid-template-columns:1fr; gap:12px; }
+      #transferReview .btn { margin:0; }
+    }
