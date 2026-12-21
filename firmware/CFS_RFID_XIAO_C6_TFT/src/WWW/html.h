@@ -1042,6 +1042,9 @@ static const char indexData[] PROGMEM = R"==(<!DOCTYPE html>
     function renderMaterialList() {
       var rows = "<tr><th>Brand</th><th>Name</th><th>Type</th><th></th><th></th></tr>";
       var list = matDbObj.result.list;
+      const target=document.getElementById('pushMaterial');
+      target.replaceChildren(new Option('Choose one local material…',''));
+      for(const {base:b} of list) target.add(new Option('#'+b.id+' · '+b.brand+' '+b.name,b.id));
       var templateOpts = "<option value=\"-1\">-- Blank --</option>";
       for (var i = 0; i < list.length; i++) {
         var b = list[i].base;
@@ -1063,7 +1066,7 @@ static const char indexData[] PROGMEM = R"==(<!DOCTYPE html>
       persistLocal();
       loadVendors();
       renderMaterialList();
-      mmMsg("Deleted. Remember to Push to Printer to make this live.", false);
+      mmMsg("Deleted locally. Printer records are never deleted by push.", false);
     }
     function newMaterialItem() {
       // Clone the picked existing item as a starting template (full kvParam
@@ -1080,7 +1083,9 @@ static const char indexData[] PROGMEM = R"==(<!DOCTYPE html>
       template.base.name = "";
       editMaterialItem(-1, template);
     }
+    let selectedTemplate;
     function editMaterialItem(i, newItemTemplate) {
+      selectedTemplate=newItemTemplate;
       currentEditIndex = i;
       var item = i >= 0 ? matDbObj.result.list[i] : newItemTemplate;
       var b = item.base;
@@ -1129,8 +1134,7 @@ static const char indexData[] PROGMEM = R"==(<!DOCTYPE html>
       document.getElementById("mmListView").style.display = "block";
     }
     function saveMaterialEdit() {
-      var item = currentEditIndex >= 0 ? matDbObj.result.list[currentEditIndex] :
-        JSON.parse(JSON.stringify(matDbObj.result.list.length > 0 ? matDbObj.result.list[0] : { base: {}, kvParam: {} }));
+      const item=JSON.parse(JSON.stringify(currentEditIndex>=0 ? matDbObj.result.list[currentEditIndex] : selectedTemplate));
       var b = item.base;
       b.id = document.getElementById("base_id").value;
       b.brand = document.getElementById("base_brand").value;
@@ -1183,7 +1187,12 @@ static const char indexData[] PROGMEM = R"==(<!DOCTYPE html>
       var keys = Object.keys(item.kvParam || {});
       for (var k = 0; k < keys.length; k++) {
         var el = document.getElementById("kv_" + keys[k]);
-        if (el) item.kvParam[keys[k]] = el.value;
+        if (el) {
+          if(typeof item.kvParam[keys[k]]==='boolean'){
+            if(!['true','false'].includes(el.value)) return alert('Use true or false for '+keys[k]);
+            item.kvParam[keys[k]]=el.value==='true';
+          } else item.kvParam[keys[k]]=el.value;
+        }
       }
       if (currentEditIndex >= 0) {
         matDbObj.result.list[currentEditIndex] = item;
@@ -1208,87 +1217,187 @@ static const char indexData[] PROGMEM = R"==(<!DOCTYPE html>
     function pushAgentBase() {
       return window.location.protocol + "//" + window.location.hostname + ":8081";
     }
-    function syncLiveFromPrinter(statusTarget) {
-      // Show results in whichever database dialog initiated this shared sync.
-      function reportSyncStatus(message, isError) {
-        if (statusTarget === "dstatus") {
-          var el = document.getElementById("dstatus");
-          el.textContent = message;
-          el.style.color = isError ? "#df3840" : "";
-        } else {
-          mmMsg(message, isError);
-        }
+    // Printer transfer guard. Compare JSON values without depending on object key order.
+    let transferBusy=false, printerBaseline=null;
+    const dbEl=id=>document.getElementById(id);
+    const sameDb=(a,b)=>a===b || (!!a && !!b && typeof a==='object' && typeof b==='object' &&
+      Array.isArray(a)===Array.isArray(b) && Object.keys(a).length===Object.keys(b).length &&
+      Object.keys(a).every(k=>Object.hasOwn(b,k) && sameDb(a[k],b[k])));
+    function checkedDb(text) {
+      const db=JSON.parse(text), result=db?.result, list=result?.list;
+      if(db?.code!==0 || !Array.isArray(list) || !list.length || result.count!==list.length ||
+         typeof result.version!=='string' || !result.version.trim()) throw Error('Invalid database header, version or count.');
+      const ids=new Set();
+      for(const row of list) {
+        const b=row?.base, k=row?.kvParam;
+        const fail=why=>{throw Error('Material #'+(b?.id||'?')+' · '+why);};
+        if(typeof b?.id!=='string'||!/^\d{5}$/.test(b.id)||ids.has(b.id)) fail('Invalid or duplicate ID.');
+        ids.add(b.id);
+        if(![b.brand,b.name,b.meterialType,row.printerIntName,row.engineVersion].every(
+          x=>typeof x==='string' && x.trim() && !/[<>"\x00-\x1f]/.test(x)) ||
+          !Array.isArray(row.nozzleDiameter)||!row.nozzleDiameter.length||
+          !row.nozzleDiameter.every(x=>typeof x==='string' && Number(x)>0) ||
+          typeof b.diameter!=='string'||!(Number(b.diameter)>0) ||
+          !Number.isFinite(b.density)||b.density<=0 ||
+          !Number.isInteger(b.minTemp)||!Number.isInteger(b.maxTemp)||b.minTemp<=0||b.maxTemp<b.minTemp ||
+          !Array.isArray(b.colors)||!b.colors.length||!b.colors.every(c=>/^#[a-f0-9]{6}$/i.test(c)) ||
+          !['isSupport','isSoluble'].every(x=>typeof b[x]==='boolean') ||
+          !'rank costPerMeter weightPerMeter shrinkageRate softeningTemp dryingTemp dryingTime'.split(' ').every(x=>Number.isFinite(b[x])))
+          fail('Incomplete base, printer, colour or temperature data.');
+        if(!k || Array.isArray(k) || !Object.entries(k).every(([key,v])=>/^[a-zA-Z0-9_]+$/.test(key) &&
+          (typeof v==='string'||typeof v==='boolean')) ||
+          !'activate_chamber_temp_control chamber_temperature complete_print_exhaust_fan_speed cool_plate_temp cool_plate_temp_initial_layer during_print_exhaust_fan_speed enable_pressure_advance eng_plate_temp eng_plate_temp_initial_layer epoxy_resin_plate_temp epoxy_resin_plate_temp_initial_layer fan_cooling_layer_time fan_max_speed fan_min_speed filament_cost filament_density filament_deretraction_speed filament_flow_ratio filament_max_volumetric_speed filament_retract_before_wipe filament_retract_lift_above filament_retract_lift_below filament_retract_lift_enforce filament_retract_restart_extra filament_retract_when_changing_layer filament_retraction_length filament_retraction_minimum_travel filament_retraction_speed filament_type filament_vendor filament_wipe_distance filament_z_hop filament_z_hop_types hot_plate_temp hot_plate_temp_initial_layer inherits material_flow_temp_graph nozzle_temperature nozzle_temperature_initial_layer nozzle_temperature_range_high nozzle_temperature_range_low overhang_fan_speed overhang_fan_threshold pressure_advance reduce_fan_stop_start_freq slow_down_layer_time slow_down_min_speed temperature_vitrification textured_plate_temp textured_plate_temp_initial_layer'.split(' ').every(x=>Object.hasOwn(k,x)) ||
+          !['filament_density','nozzle_temperature','nozzle_temperature_initial_layer','nozzle_temperature_range_low','nozzle_temperature_range_high'].every(x=>Number.isFinite(+k[x]) && +k[x]>0) ||
+          +k.nozzle_temperature_range_low>+k.nozzle_temperature_range_high || !k.filament_type)
+          fail('Missing or invalid slicer settings.');
       }
-      if (!document.getElementById("printer_host").value) { reportSyncStatus("Set the printer host in settings first", true); return; }
-      reportSyncStatus("Syncing live database from printer...", false);
-      fetchRetry(pushAgentBase() + "/getdb", {},
-        function (res, text) {
-          if (text.indexOf('"kvParam":') === -1) { reportSyncStatus("Sync failed: unexpected response", true); return; }
-          jsonDb = text;
-          matDbObj = JSON.parse(jsonDb);
-          persistLocal();
+      return db;
+    }
+    function planMaterial(live,local,id,baseline) {
+      const list=live.result.list, row=local.result.list.find(r=>r.base.id===id);
+      if(!row) throw Error('Choose one material to push.');
+      const old=list.find(r=>r.base.id===id), prior=baseline?.result.list.find(r=>r.base.id===id);
+      if(old && sameDb(old,row)) throw Error('Already identical. Nothing to push.');
+      if(old && (!prior || !sameDb(old,prior))) throw Error('ID conflict or changed printer record. Back up local edits, sync and reapply them.');
+      if(!old && (prior || !/^9\d{4}$/.test(id))) throw Error('Deleted or reserved ID. Create a new custom material.');
+      const b=row.base;
+      if(list.some(r=>r!==old && ['brand','name'].every(k=>r.base[k].trim().toLowerCase()===b[k].trim().toLowerCase())))
+        throw Error('Duplicate brand and product. Check the existing material.');
+      const keys=obj=>Object.keys(obj).sort().join('|');
+      const template=(old?[old]:list).find(t=>t.base.meterialType===b.meterialType &&
+        t.base.diameter===b.diameter && t.engineVersion===row.engineVersion &&
+        t.printerIntName===row.printerIntName && sameDb(t.nozzleDiameter,row.nozzleDiameter) &&
+        keys(t)===keys(row) && keys(t.base)===keys(b) && keys(t.kvParam)===keys(row.kvParam) &&
+        Object.keys(t.kvParam).every(k=>typeof t.kvParam[k]===typeof row.kvParam[k]));
+      if(!template) throw Error('No matching live template structure, material type, diameter or printer.');
+      const k=row.kvParam;
+      if(!/^\d+(?:\.\d+)?$/.test(k.pressure_advance) || !Number.isFinite(+k.pressure_advance) ||
+         !Number.isFinite(+b.diameter) || (k.filament_diameter && +k.filament_diameter!==+b.diameter) ||
+         !['nozzle_temperature','nozzle_temperature_initial_layer','nozzle_temperature_range_low','nozzle_temperature_range_high'].every(key=>/^\d+$/.test(k[key])) ||
+         ![b.minTemp,b.maxTemp,+k.nozzle_temperature,+k.nozzle_temperature_initial_layer,+k.nozzle_temperature_range_high].every(t=>t<=Math.max(...list.map(r=>Math.max(r.base.maxTemp,+r.kvParam.nozzle_temperature_range_high)))))
+        throw Error('Check pressure advance, diameter and nozzle settings against the printer catalogue.');
+      const merged=JSON.parse(JSON.stringify(live)), result=merged.result;
+      if(old) result.list[list.indexOf(old)]=row;
+      else result.list.push(row);
+      result.count=result.list.length;
+      result.version='9876543210';
+      const body=JSON.stringify(merged);
+      checkedDb(body);
+      const lines=[(old?'Update':'Add')+' #'+id+' · '+b.brand+' '+b.name+' · '+b.meterialType,
+        'Printer '+row.printerIntName+' · '+b.diameter+' mm · '+b.minTemp+'–'+b.maxTemp+' °C · '+b.density+' g/cm³',
+        'Slicer range '+row.kvParam.nozzle_temperature_range_low+'–'+row.kvParam.nozzle_temperature_range_high+' °C · density '+row.kvParam.filament_density,
+        'Count '+list.length+' → '+result.count+' · version '+live.result.version+' → '+result.version,
+        'Other printer records remain unchanged. Check inherited settings before confirming.',
+        old?'Changes from live record':'Differences from compatible live record #'+template.base.id];
+      for(const section of ['base','kvParam']) for(const key of Object.keys(row[section]))
+        if(!sameDb(template[section][key],row[section][key]))
+          lines.push(section+'.'+key+'  '+JSON.stringify(template[section][key])+' → '+JSON.stringify(row[section][key]));
+      if(!old) lines.push('Full new record',JSON.stringify(row,null,2));
+      return {body,preview:lines.join('\n')};
+    }
+    async function transferText(url,options={}) {
+      const res=await fetch(url,{cache:'no-store',redirect:'error',signal:AbortSignal.timeout(60000),...options});
+      const text=await res.text();
+      if(!res.ok) throw Error(text.slice(0,220)||'HTTP '+res.status);
+      return {text,ticket:res.headers.get('X-Review')};
+    }
+    function reviewTransfer(description,button,backup) {
+      const modal=dbEl('transferReview');
+      dbEl('transferDescription').textContent=description;
+      dbEl('transferConfirm').textContent=button;
+      const url=URL.createObjectURL(new Blob([backup],{type:'application/json'}));
+      dbEl('transferDownload').href=url;
+      modal.returnValue='';
+      modal.showModal();
+      return new Promise(resolve=>{modal.onclose=()=>{
+        URL.revokeObjectURL(url);
+        resolve(modal.returnValue==='confirm');
+      };});
+    }
+    async function guardedTransfer(push,statusTarget) {
+      if(transferBusy) return;
+      const host=dbEl('printer_host').value.trim(), base=pushAgentBase(), initial=jsonDb;
+      const report=(s,error=false)=>{
+        const node=dbEl(statusTarget==='dstatus'?'dstatus':'mmMessage');
+        node.textContent=s;
+        node.style.color=error?'#ff928a':'';
+        node.scrollIntoView({block:'nearest'});
+      };
+      if(!host) return report('Set the printer host in settings first.',true);
+      const id=dbEl('pushMaterial').value, reboot=push && dbEl('mmReboot').checked;
+      if(push && !id) return report('Choose one local material first.',true);
+      transferBusy=true;
+      let sent=false, verified=false, saving=false;
+      try {
+        report(push?'Re-checking live database before push…':'Syncing live database from printer…');
+        const raw=await transferText(base+'/getdb'+(push?'?review=1':''));
+        const live=checkedDb(raw.text);
+        const unchanged=async()=>{
+          const disk=await transferText('/material_database.json');
+          if(dbEl('printer_host').value.trim()!==host || initial!==jsonDb || !sameDb(JSON.parse(disk.text),JSON.parse(initial)))
+            throw Error('Reader or target changed. Reload and review again.');
+        };
+        await unchanged();
+        if(!push){
+          if(!sameDb(live,JSON.parse(initial))){
+            if(!await reviewTransfer('Replace the reader database with '+live.result.count+' materials from '+host+'? Local-only records and edits will be replaced. Download the reader backup first. The printer stays unchanged.','Replace reader database',initial))
+              return report('Sync cancelled.');
+            await unchanged();
+            const fresh=await transferText(base+'/getdb');
+            if(!sameDb(live,checkedDb(fresh.text))) throw Error('Printer changed during review.');
+            await unchanged();
+            // Retain a recoverable copy even if the reader disconnects mid-save.
+            localStorage.setItem('cfs.preSync',initial);
+            if(localStorage.getItem('cfs.preSync')!==initial) throw Error('Browser backup failed.');
+            const form=new FormData();
+            form.append('file',new Blob([raw.text],{type:'application/json'}),'material_database.json');
+            saving=true;
+            await transferText('/savedb',{method:'POST',body:form});
+            if(!sameDb(live,checkedDb((await transferText('/material_database.json')).text))) throw Error('Reader readback mismatch.');
+          }
+          jsonDb=raw.text;
+          matDbObj=JSON.parse(jsonDb);
+          printerBaseline={host,db:live};
           loadVendors();
           renderMaterialList();
-          reportSyncStatus("Synced live database from printer.", false);
-        },
-        function (res, reason) { reportSyncStatus("Sync failed: " + reason, true); },
-        { timeoutMs: 30000, maxRetries: 2 }
-      );
+          return report('Synced and verified '+live.result.count+' printer materials.');
+        }
+        if(!raw.ticket) throw Error('Missing reader review ticket. Check firmware.');
+        const plan=planMaterial(live,checkedDb(initial),id,printerBaseline?.host===host?printerBaseline.db:null);
+        if(!await reviewTransfer('Target '+host+' · verified backup required before replacement.\n'+
+          (reboot?'Reboot after verified readback.\n':'')+plan.preview,'Confirm push of #'+id,raw.text))
+          return report('Push aborted. No upload requested.');
+        await unchanged();
+        const query='?ticket='+encodeURIComponent(raw.ticket);
+        report('Pushing merged database · verifying backup and file…');
+        sent=true;
+        await transferText(base+'/pushdb'+query,{method:'POST',headers:{'Content-Type':'text/plain'},body:plan.body});
+        const readback=checkedDb((await transferText(base+'/getdb')).text);
+        if(!sameDb(JSON.parse(plan.body),readback)) throw Error('Printer readback mismatch.');
+        verified=true;
+        if(printerBaseline?.host===host){
+          const rows=printerBaseline.db.result.list;
+          const updated=readback.result.list.find(r=>r.base.id===id);
+          const i=rows.findIndex(r=>r.base.id===id);
+          if(i<0) rows.push(updated); else rows[i]=updated;
+        }
+        if(reboot) await transferText(base+'/verified-reboot'+query,{method:'POST'});
+        report('Pushed and verified #'+id+' and all other records.'+(reboot?' Reboot requested.':''));
+      } catch(e) {
+        report((verified?'Pushed and verified. Reboot unconfirmed. ':sent?'Push failed or unconfirmed. Check the live file and .cfs.bak before retrying. ':push?'Push aborted. ':saving?'Sync failed. Reload and check reader storage. ':'Sync failed. ')+e.message,true);
+      } finally {transferBusy=false;}
     }
-    function pushToPrinter() {
-      if (!document.getElementById("printer_host").value) { mmMsg("Set the printer host in settings first", true); return; }
-      var reboot = document.getElementById("mmReboot").checked;
-      if (!confirm("Push the edited database to the printer" + (reboot ? " and reboot it" : "") + "?")) return;
-
-      // Never push whatever's sitting in the browser's local copy as-is -
-      // it may be stale relative to the printer if entries were added or
-      // changed there since the last sync (e.g. via the Android app).
-      // Always re-fetch the live database right before pushing and merge
-      // this session's edits onto it, so nothing that exists live but
-      // isn't in the local copy ever gets silently dropped.
-      mmMsg("Re-checking live database before push...", false);
-      var localEdits = matDbObj.result.list;
-      fetchRetry(pushAgentBase() + "/getdb", {},
-        function (res, text) {
-          if (text.indexOf('"kvParam":') === -1) { mmMsg("Push aborted: unexpected response re-fetching live database", true); return; }
-          var freshObj = JSON.parse(text);
-          var freshList = freshObj.result.list;
-          var freshIndexById = {};
-          for (var i = 0; i < freshList.length; i++) {
-            freshIndexById[freshList[i].base.id] = i;
-          }
-          var added = 0, updated = 0;
-          for (var j = 0; j < localEdits.length; j++) {
-            var id = localEdits[j].base.id;
-            if (freshIndexById.hasOwnProperty(id)) {
-              freshList[freshIndexById[id]] = localEdits[j];
-              updated++;
-            } else {
-              freshList.push(localEdits[j]);
-              added++;
-            }
-          }
-          freshObj.result.count = freshList.length;
-          // Same sentinel as the direct-save path above - see that
-          // comment for why a plain timestamp isn't enough here.
-          freshObj.result.version = "9876543210";
-          jsonDb = JSON.stringify(freshObj, null, 2);
-          matDbObj = freshObj;
-          persistLocal();
-          renderMaterialList();
-
-          mmMsg("Pushing merged database (" + added + " added, " + updated + " updated, " + freshList.length + " total)...", false);
-          fetchRetry(pushAgentBase() + "/pushdb" + (reboot ? "?reboot=1" : ""),
-            { method: "POST", headers: { "Content-Type": "text/plain" }, body: jsonDb },
-            function (res2, text2) { mmMsg("Pushed to printer: " + text2, false); },
-            function (res2, reason2) { mmMsg("Push failed: " + reason2, true); },
-            { timeoutMs: 30000, maxRetries: 2 }
-          );
-        },
-        function (res, reason) { mmMsg("Push aborted: could not re-fetch live database first (" + reason + ")", true); },
-        { timeoutMs: 30000, maxRetries: 2 }
-      );
+    function saveSyncBackup() {
+      const data=localStorage.getItem('cfs.preSync');
+      if(!data) return mmMsg('No previous sync backup in this browser.',true);
+      const link=document.createElement('a');
+      link.href=URL.createObjectURL(new Blob([data],{type:'application/json'}));
+      link.download='reader_before_sync.json';
+      link.click();
+      setTimeout(()=>URL.revokeObjectURL(link.href),30000);
     }
+    function syncLiveFromPrinter(statusTarget){return guardedTransfer(false,statusTarget);}
+    function pushToPrinter(){return guardedTransfer(true);}
     function loadDbUpdate() {
       document.getElementById("dDialog").showModal();
       document.activeElement.blur();
@@ -1933,13 +2042,16 @@ R"==(
           Template: <select id="mmTemplatePick"></select><br><br>
           <div class="mv-action-row">
             <input type="submit" class="btn" value="+ New From Template" onClick="newMaterialItem();">
+            <button type="button" class="btn" onclick="saveSyncBackup()">Download pre-sync backup</button>
             <input id="mmSync" type="submit" class="btn" value="Sync Live From Printer" onClick="syncLiveFromPrinter();">
           </div>
           <small style="display:block;opacity:0.7;margin:4px 0 10px;">Pull the live material database directly from the configured printer.</small>
+          <div class="mv-action-row"><label for="pushMaterial">Material to push</label><select id="pushMaterial"></select></div>
+          <small>Sync before editing existing records. Review one material at a time. No printer changes until confirmation.</small>
           <div class="mv-action-row mv-reboot-row">
             <label><input type="checkbox" id="mmReboot"> Reboot printer after push</label>
           </div>
-          <div class="mv-action-row"><input type="submit" class="btn" value="Push to Printer" onClick="pushToPrinter();"></div>
+          <div class="mv-action-row"><input type="submit" class="btn" value="Review Push to Printer" onClick="pushToPrinter();"></div>
           <br><br>
           <div id="mmMessage"></div>
         </div>
@@ -2025,7 +2137,7 @@ R"==(
     var s=(el.textContent||'').trim().toLowerCase();
     if(s.indexOf('re-checking live database before push')>=0 || s.indexOf('pushing merged database')>=0){notify('push');return;}
     if(s.indexOf('syncing live database from printer')>=0){notify('pull');return;}
-    if(lastMode && (/^(synced|pushed|push failed|push aborted|sync failed|set the printer host)/.test(s))){notify('');return;}
+    if(lastMode && (/^(synced|sync cancelled|pushed|push failed|push aborted|sync failed|set the printer host)/.test(s))){notify('');return;}
   }
   function init(){
     var el=document.getElementById('mmMessage');if(!el)return;
@@ -2036,5 +2148,13 @@ R"==(
   else init();
 })();
 </script>
+<dialog id="transferReview" style="max-width:760px;height:fit-content;max-height:92vh" aria-labelledby="transferTitle">
+  <div style="padding:20px"><h2 id="transferTitle">Review material database</h2>
+    <pre id="transferDescription" style="white-space:pre-wrap;overflow-wrap:anywhere;max-height:52vh;overflow:auto;text-align:left"></pre>
+    <a id="transferDownload" style="color:#86cfff" download="material_database_before.json">Download current backup</a>
+    <form method="dialog" class="mv-action-row"><button class="btn" value="cancel" autofocus>Cancel</button>
+    <button class="btn" id="transferConfirm" value="confirm">Confirm</button></form>
+  </div>
+</dialog>
 </body>
 </html>)==";

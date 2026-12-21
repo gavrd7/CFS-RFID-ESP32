@@ -18,6 +18,7 @@
 #include <MD5Builder.h>
 #include "libssh_esp32.h"
 #include <libssh/libssh.h>
+#include <mbedtls/sha256.h>
 #include "src/includes.h"
 #include "display_material_names.h"
 #include "cfs_display_logo.h"
@@ -723,7 +724,19 @@ static bool runExecCaptured(ssh_session session, const char *command, String &ou
 // channel, CHUNK_SIZE at a time - never buffers the whole body.
 static const size_t STREAM_CHUNK_SIZE = 2048;
 
-static bool streamClientToSsh(WiFiClient &client, ssh_channel channel, long remaining, String &err)
+// One review per reader. A new review invalidates any outstanding push.
+static String reviewedHash, reviewedHost, reviewTicket, rebootTicket, activatedHash;
+static unsigned long reviewedAt;
+static bool printerHash(ssh_session session, const String &path, String &hash, String &err) {
+  String out;
+  if (!runExecCaptured(session, (String("sha256sum ") + path).c_str(), out, err)) return false;
+  hash = out.substring(0,64);
+  if (hash.length() != 64) { err = "Cannot verify printer file with sha256sum"; return false; }
+  for (int i=0;i<64;i++) if (!isxdigit(hash[i])) {err = "Invalid printer checksum"; return false;}
+  return true;
+}
+
+static bool streamClientToSsh(WiFiClient &client, ssh_channel channel, long remaining, String &err, mbedtls_sha256_context *digest)
 {
   char buf[STREAM_CHUNK_SIZE];
   unsigned long start = millis();
@@ -737,7 +750,7 @@ static bool streamClientToSsh(WiFiClient &client, ssh_channel channel, long rema
         err = "client read error mid-body";
         return false;
       }
-      if (ssh_channel_write(channel, buf, n) < 0) {
+      if (mbedtls_sha256_update(digest, (const unsigned char*)buf, n) != 0 || ssh_channel_write(channel, buf, n) != n) {
         err = "ssh write failed";
         return false;
       }
@@ -859,7 +872,19 @@ static bool scpPushFileStreaming(ssh_session session, WiFiClient &client, long c
     return false;
   }
 
-  bool ok = streamClientToSsh(client, channel, contentLength, err);
+  mbedtls_sha256_context digest;
+  mbedtls_sha256_init(&digest);
+  unsigned char bytes[32];
+  bool ok = mbedtls_sha256_starts(&digest, 0) == 0 &&
+            streamClientToSsh(client, channel, contentLength, err, &digest) &&
+            mbedtls_sha256_finish(&digest, bytes) == 0;
+  mbedtls_sha256_free(&digest);
+  String expected;
+  if (ok) {
+    char hex[65];
+    for (int i=0;i<32;i++) snprintf(hex+2*i, 3, "%02x", bytes[i]);
+    expected = hex;
+  }
 
   if (ok) {
     const char zero = 0; // trailing null byte per the scp sink protocol
@@ -901,30 +926,30 @@ static bool scpPushFileStreaming(ssh_session session, WiFiClient &client, long c
     return false;
   }
 
-  // Only now, with a fully-verified temp file in hand, replace the live
-  // database. A rename on the same filesystem is atomic - the printer
-  // will only ever see the old complete file or the new complete file,
-  // never something in between.
-  String mvCmd = String("mv -f ") + tmpPath + " " + remotePath;
-  if (!runExecChecked(session, mvCmd.c_str(), err)) {
-    err = "transfer succeeded but could not activate it: " + err;
+  String staged;
+  if (!printerHash(session,tmpPath,staged,err) || staged != expected) {
+    err = "Staged database checksum mismatch. Printer unchanged.";
     return false;
   }
-
-  // The write and rename above are only in the page cache at this point -
-  // not guaranteed durable until the filesystem actually flushes them to
-  // flash, which normally happens in the background every few seconds.
-  // A reboot issued immediately after (as our own /pushdb?reboot=1 does,
-  // over an already-open SSH session with none of the natural delay a
-  // phone app doing this over the network would have) can race ahead of
-  // that flush and discard the unflushed write entirely, silently
-  // reverting the printer back to whatever was last durably on disk.
-  String syncErr;
-  if (!runExecChecked(session, "sync", syncErr)) {
-    err = "transfer and activation succeeded, but could not sync to disk: " + syncErr;
+  // Preserve the previous backup until its replacement is durable and verified.
+  String backup = remotePath + ".cfs.bak";
+  String next = backup + ".new";
+  String check = String("test \"$(sha256sum ") + remotePath + " | cut -c1-64)\" = " + reviewedHash;
+  String cmdBackup = check + " && cp -p " + remotePath + " " + next +
+    " && sync && test \"$(sha256sum " + next + " | cut -c1-64)\" = " + reviewedHash +
+    " && mv -f " + next + " " + backup + " && sync";
+  if (!runExecChecked(session,cmdBackup.c_str(),err)) {
+    err = "Live database changed or backup failed. No activation.";
     return false;
   }
-
+  String activate = check + " && mv -f " + tmpPath + " " + remotePath + " && sync";
+  String actual;
+  if (!runExecChecked(session,activate.c_str(),err) ||
+      !printerHash(session,remotePath,actual,err) || actual != expected) {
+    err = "Activation unconfirmed. Inspect live database and .cfs.bak before retrying.";
+    return false;
+  }
+  activatedHash = actual;
   return true;
 }
 
@@ -1047,7 +1072,10 @@ static bool scpPullFileStreaming(ssh_session session, WiFiClient &client, String
   // Now we know the size - send the HTTP response headers before
   // streaming the body, so the client gets a proper Content-Length.
   client.print("HTTP/1.1 200 OK\r\n");
-  client.print("Content-Type: application/json\r\n");
+  client.print("Content-Type: application/json\r\nCache-Control: no-store\r\n");
+  if (reviewTicket.length()) {
+    client.print("Access-Control-Expose-Headers: X-Review\r\nX-Review: " + reviewTicket + "\r\n");
+  }
   client.print("Content-Length: " + String(filesize) + "\r\n");
   client.print("Access-Control-Allow-Origin: *\r\n");
   client.print("Connection: close\r\n\r\n");
@@ -1124,16 +1152,26 @@ static void handleRawRequest(WiFiClient &client)
   String query = qm >= 0 ? pathAndQuery.substring(qm + 1) : "";
 
   long contentLength = -1;
-  String headerLine;
+  String headerLine, requestOrigin, requestHost;
   while (readLineFromClient(client, headerLine, 10000) && headerLine.length() > 0) {
     String lower = headerLine;
     lower.toLowerCase();
+    if (lower.startsWith("origin:")) { requestOrigin=lower.substring(7); requestOrigin.trim(); }
+    if (lower.startsWith("host:")) { requestHost=lower.substring(5); requestHost.trim(); }
     if (lower.startsWith("content-length:")) {
       contentLength = headerLine.substring(headerLine.indexOf(':') + 1).toInt();
     }
   }
 
-  Serial.printf("%% raw %s %s (contentLength=%ld)\n", method.c_str(), pathAndQuery.c_str(), contentLength);
+  // The review and write routes belong to the reader UI on port 80.
+  if (method == "POST" || query == "review=1") {
+    int port=requestHost.lastIndexOf(':');
+    if (port<=0 || requestOrigin != "http://" + requestHost.substring(0,port)) {
+      sendRawError(client,403,"Forbidden","Open the reader UI directly.");
+      client.stop(); return;
+    }
+  }
+  Serial.printf("%% raw %s %s (contentLength=%ld)\n", method.c_str(), path.c_str(), contentLength);
 
   String err;
   ssh_session session = openAuthedSession(err);
@@ -1143,33 +1181,38 @@ static void handleRawRequest(WiFiClient &client)
     return;
   }
 
+  String livePath = String(remoteDir()) + REMOTE_FILENAME;
   if (method == "GET" && path == "/getdb") {
-    bool ok = scpPullFileStreaming(session, client, err);
-    Serial.printf("%% /getdb (raw) result: ok=%d err=%s\n", ok, err.c_str());
-    // On failure after headers were already sent, nothing more we can do -
-    // the client will see a short/truncated body and can retry.
-  } else if (method == "POST" && path == "/pushdb") {
-    if (contentLength <= 0) {
-      sendRawError(client, 400, "Bad Request", "missing or empty body");
-    } else {
-      bool ok = scpPushFileStreaming(session, client, contentLength, err);
-      if (ok && query.indexOf("reboot=1") >= 0) {
-        // The Android app's reboot command runs over a brand new SSH
-        // session (fresh TCP handshake, fresh auth) rather than reusing
-        // an existing one - that naturally costs it a real, if
-        // accidental, pause between the file write completing and the
-        // reboot firing. Our session reuse is faster but removes that
-        // pause entirely, giving the printer's own material-handling
-        // process (very plausibly something watching the file via
-        // inotify) no time to react to the change before it reboots.
-        // Replicate that breathing room deliberately instead of by
-        // accident.
-        delay(3000);
-        String rebootErr;
-        if (!runExec(session, "reboot", rebootErr)) {
-          err = "pushed OK, but reboot command failed: " + rebootErr;
-        }
+    reviewTicket = "";
+    if (query == "review=1") {
+      rebootTicket = "";
+      if (!printerHash(session,livePath,reviewedHash,err)) {
+        sendRawError(client,502,"Review failed",err);
+        ssh_disconnect(session); ssh_free(session); client.stop(); return;
       }
+      reviewedHost = PRINTER_HOSTNAME;
+      reviewedAt = millis();
+      reviewTicket = String(esp_random(),HEX) + String(esp_random(),HEX);
+    }
+    if (!scpPullFileStreaming(session, client, err)) reviewTicket = "";
+  } else if (method == "POST" && path == "/verified-reboot") {
+    String currentHash;
+    bool allowed = rebootTicket.length() && query == "ticket=" + rebootTicket &&
+      reviewedHost == PRINTER_HOSTNAME && millis()-reviewedAt < 300000 &&
+      printerHash(session,livePath,currentHash,err) && currentHash == activatedHash;
+    rebootTicket = "";
+    if (allowed && runExec(session,"reboot",err))
+      client.print("HTTP/1.1 204 No Content\r\nAccess-Control-Allow-Origin: *\r\nConnection: close\r\n\r\n");
+    else sendRawError(client,409,"Reboot not confirmed",err);
+  } else if (method == "POST" && path == "/pushdb") {
+    if (contentLength <= 0 || !reviewTicket.length() || query != "ticket=" + reviewTicket ||
+        reviewedHost != PRINTER_HOSTNAME || millis()-reviewedAt >= 300000) {
+      sendRawError(client,409,"Fresh review required","Review the live database again.");
+    } else {
+      String used = reviewTicket;
+      reviewTicket = "";
+      bool ok = scpPushFileStreaming(session, client, contentLength, err);
+      if (ok) rebootTicket = used;
       if (ok) {
         String msg = "pushed OK";
         client.print("HTTP/1.1 200 OK\r\n");
