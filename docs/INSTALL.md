@@ -195,6 +195,8 @@ Enable **Look up tags with the browser closed** if you want passive scans sent t
 
 ### Spoolman-NG API token
 
+API token support requires CFS RFID v2.1.0 or later. If the authentication selector is missing after an update, check the firmware version and reload the reader page. Existing unauthenticated connections need no changes.
+
 The reader settings page uses local HTTP. Use a private, trusted network and keep the reader off the public internet. Anyone with reader access can use its enabled Spoolman operations. The ESP32 stores the credential in NVS with the server address. Treat physical access and flash backups as sensitive. The settings response only tells the page whether a token exists.
 
 1. For a server without authentication, leave **Authentication** set to **None**. Existing saved URLs continue to work.
