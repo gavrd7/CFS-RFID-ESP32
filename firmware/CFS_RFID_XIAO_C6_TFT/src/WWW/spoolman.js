@@ -917,16 +917,40 @@ action('Create',async () => {
   for(const created of ids) recordLink(el('Notice'),'spool',created,false,ids.length>1);
 });
 
-let rememberedBase='';
-async function rememberServer(base,auto) {
+let rememberedBase='', hasToken=false;
+function refreshAuth() {
+  const enabled = el('Auth').value === 'token';
+  el('TokenRow').hidden = !enabled;
+  if (!enabled) el('Token').value = '';
+  el('Token').placeholder = hasToken ? 'Leave blank to keep' : 'Paste token only';
+  el('TokenHelp').textContent = 'Use HTTPS for Spoolman. Set up only on a trusted LAN. The reader page uses HTTP.';
+}
+function lockAuth(locked) {
+  el('Auth').disabled = el('Token').disabled = locked;
+}
+function credentials(base) {
+  if (!base || el('Auth').value === 'none') return {auth:'none'};
+  if (!base.startsWith('https://')) throw Error('API tokens require an HTTPS server URL.');
+  const token = val('Token');
+  if (token) return {auth:'replace', token};
+  if (hasToken && base === rememberedBase) return {auth:'keep'};
+  throw Error('Enter an API token for this server.');
+}
+async function rememberServer(base,auto,auth) {
   const res=await fetch('/spoolman/settings',{method:'POST',headers:{'X-Spoolman':'1'},
-    body:new URLSearchParams({base,auto:auto?'1':'0'}),signal:AbortSignal.timeout(5000)});
+    body:new URLSearchParams({base,auto:auto?'1':'0',...auth}),signal:AbortSignal.timeout(5000)});
   if(!res.ok) throw Error(await res.text());
   rememberedBase=base;
+  hasToken=auth.auth!=='none';
+  el('Token').value='';
+  el('Auth').value=hasToken?'token':'none';
+  refreshAuth();
 }
 async function openSpoolman() {
   navigate('Settings');
   panel.showModal();
+  lockAuth(true);
+  el('Token').value='';
   const epoch = session;
   el('connect').disabled = el('Save').disabled = el('url').disabled = true;
   try {
@@ -935,6 +959,9 @@ async function openSpoolman() {
     const cfg = await res.text();
     if (epoch !== session) return;
     rememberedBase=cfg.slice(1);
+    hasToken=res.headers?.get('X-Spoolman-Auth')==='token';
+    el('Auth').value=hasToken?'token':'none';
+    refreshAuth();
     el('url').value=rememberedBase;
     el('Auto').checked = cfg.startsWith('1');
     el('Mode').textContent = el('Auto').checked ? 'Standalone lookups on' : 'Standalone lookups off';
@@ -943,7 +970,10 @@ async function openSpoolman() {
   } catch {
     if (epoch === session) el('Saved').textContent = 'Could not read settings.';
   } finally {
-    if (!api && epoch === session) el('connect').disabled = el('url').disabled = false;
+    if (!api && epoch === session) {
+      el('connect').disabled = el('url').disabled = false;
+      lockAuth(false);
+    }
     el('Save').disabled = false;
   }
 }
@@ -957,7 +987,9 @@ el('Save').onclick = async () => {
     const base = val('url') ? server(val('url')).slice(0,-7) : '';
     if (!base) el('Auto').checked=false;
     if (el('Auto').checked && api!==base+'/api/v1') throw Error('Test and enable this server before turning on standalone lookups.');
-    await rememberServer(base,el('Auto').checked);
+    const auth=credentials(base);
+    if (auth.auth==='replace') throw Error('Choose Test and enable to verify and save the token.');
+    await rememberServer(base,el('Auto').checked,auth);
     if(!base && epoch===session) {
       el('Saved').textContent='Server forgotten. Standalone lookups are off.';
       el('Mode').textContent='Standalone lookups off';
@@ -1002,6 +1034,8 @@ function details(uid,row) {
 }
 let session = 0, timer;
 function disconnect() {
+  el('Token').value='';
+  lockAuth(false);
   session++;
   generation++;
   clearTimeout(timer);
@@ -1135,6 +1169,8 @@ async function poll(epoch) {
 async function connect() {
   if (api) return disconnect();
   const epoch = ++session;
+  lockAuth(true);
+  el('Save').disabled = true;
   el('connect').disabled = el('url').disabled = true;
   try {
     const base = server(el('url').value);
@@ -1143,13 +1179,15 @@ async function connect() {
     const baseline = await latestScan();
     if (epoch !== session) return;
     lastScan = baseline.id;
-    const {version} = await request(base + '/info');
+    const auth = credentials(base.slice(0,-7));
+    const {version} = await request(base + '/info',null,undefined,auth);
     if (epoch !== session) return;
     const match = /^v?(\d+)\.(\d+)\./.exec(version);
     if (!match || (+match[1] === 0 && +match[2] < 27)) throw Error('Requires Spoolman 0.27.0+');
-    if(base.slice(0,-7)!==rememberedBase) {
+    if(base.slice(0,-7)!==rememberedBase || auth.auth==='replace' || (auth.auth==='none' && hasToken)) {
       // A newly tested server never inherits passive scanning permission.
-      await rememberServer(base.slice(0,-7),false);
+      await rememberServer(base.slice(0,-7),false,auth);
+      el('Auto').checked=false;
       if(epoch!==session) return;
       el('Mode').textContent='Standalone lookups off';
     }
@@ -1163,11 +1201,14 @@ async function connect() {
   } catch (error) {
     if (epoch !== session) return;
     el('url').disabled = false;
+    lockAuth(false);
+    el('Token').value='';
     el('Saved').textContent = 'Connection failed · '+error.message;
   }
-  el('connect').disabled = false;
+  el('connect').disabled = el('Save').disabled = false;
 };
 
+el('Auth').onchange = refreshAuth;
 el('connect').onclick = () => connect();
 el('Auto').onchange = el('url').oninput = () => { el('Saved').textContent = ''; };
 navigate('Settings');

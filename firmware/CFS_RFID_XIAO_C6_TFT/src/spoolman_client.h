@@ -9,7 +9,7 @@
 
 namespace Spoolman {
 struct Job {
-  String url, payload, response;
+  String url, payload, response, bearer;
   int status = 502;
   uint32_t started = 0;
   bool oversized = false, removeTag = false;
@@ -36,6 +36,20 @@ static bool validBase(const String &base) {
     } else if (!isalnum((unsigned char)c) && c != '.' && c != '-' && c != '_') return false;
   }
   return !base.endsWith(":");
+}
+
+// Store the base and credential in one NVS value. A legacy record has
+// no newline. Neither a valid URL nor a Bearer token can contain one.
+static String savedToken;
+static bool validToken(const String &base, const String &value) {
+  if (!base.startsWith("https://") || !value.length() || value.length() > 512) return false;
+  bool padding = false;
+  for (unsigned i = 0; i < value.length(); ++i) {
+    unsigned char c = value[i];
+    if (c == '=' && i) padding = true;
+    else if (padding || !c || c > 127 || (!isalnum(c) && !strchr("-._~+/", c))) return false;
+  }
+  return true;
 }
 
 static bool validUid(const String &uid) {
@@ -106,10 +120,19 @@ static void perform() {
   cfg.cert_pem = tls ? smRoots : nullptr;
   cfg.timeout_ms = 6000;
   cfg.disable_auto_redirect = true;
+  cfg.max_authorization_retries = -1;
   cfg.event_handler = receive;
   auto client = esp_http_client_init(&cfg);
   if (!client) return fail("Cannot initialise reader HTTP client");
   esp_http_client_set_header(client, "Accept", "application/json");
+  if (job.bearer.length()) {
+    String header = String("Bearer ") + job.bearer;
+    if (!tls || header.length() != 7 + job.bearer.length() ||
+        esp_http_client_set_header(client, "Authorization", header.c_str()) != ESP_OK) {
+      esp_http_client_cleanup(client);
+      return fail("Could not set secure Spoolman credentials");
+    }
+  }
   if (job.removeTag) esp_http_client_set_method(client, HTTP_METHOD_DELETE);
   if (job.payload.length()) {
     esp_http_client_set_method(client, HTTP_METHOD_POST);
@@ -120,6 +143,12 @@ static void perform() {
   int status = esp_http_client_get_status_code(client);
   esp_http_client_cleanup(client);
   if (job.oversized) return fail("Spoolman response too large");
+  if (status == 401 || status == 403) {
+    job.status = status;
+    job.response = status == 403 ? "Spoolman access denied. Check permissions." :
+        job.bearer.length() ? "Spoolman rejected the API token." : "Authentication required. Enter a Spoolman API token.";
+    return;
+  }
   if (result != ESP_OK || status < 100)
     return fail(tls ? "Reader HTTPS failed. Check DNS, certificate and connectivity."
                     : "Reader HTTP failed. Check DNS and connectivity.");
@@ -149,6 +178,8 @@ static void summarise() {
   pending.title = "Spoolman";
   pending.name = "Server offline";
   for (;;) {
+    if (job.status == 401) pending.name = "Check API token";
+    if (job.status == 403) pending.name = "Access denied";
     if (job.status != 200) return;
     cJSON *list = cJSON_Parse(job.response.c_str());
     if (!cJSON_IsArray(list)) {
@@ -204,11 +235,18 @@ static void worker(void *) {
   job.started = millis();
   perform();
   if (lookupScan.length()) summarise();
+  job.bearer = "";
   busy.store(false);
   vTaskDelete(nullptr);
 }
 
-static bool launch() {
+static bool launch(const String &token) {
+  job.bearer = token;
+  if (job.bearer != token) {
+    lookupScan = "";
+    autonomous = false;
+    return false;
+  }
   job.response = "";
   job.oversized = false;
   busy.store(true);
@@ -230,7 +268,7 @@ static void service(const String &scan, const String &uid, bool passive) {
   lookupUid = uid;
   autonomous = true;
   byFilament = false;
-  launch();
+  launch(savedToken);
 }
 
 // Search values are encoded as data, never forwarded as query fragments.
@@ -352,13 +390,18 @@ static void install(WebServer &web, String &latest, String &scanId) {
   if (prefs.begin("spoolman", true)) {
     String cfg = prefs.getString("server", "");
     prefs.end();
-    if (validBase(cfg.substring(1))) {
-      savedBase = cfg.substring(1);
-      automatic = cfg.startsWith("1");
+    int split = cfg.indexOf('\n');
+    String base = split < 0 ? cfg.substring(1) : cfg.substring(1, split);
+    String token = split < 0 ? String() : cfg.substring(split + 1);
+    if (validBase(base) && (split < 0 || validToken(base, token))) {
+      savedBase = base;
+      savedToken = token;
+      automatic = cfg.startsWith("1") && savedToken == token;
     }
   }
   web.on("/spoolman/settings", HTTP_GET, [&web]() {
     web.sendHeader("Cache-Control", "no-store");
+    web.sendHeader("X-Spoolman-Auth", savedToken.length() ? "token" : "none");
     web.send(200, "text/plain", String(automatic ? "1" : "0") + savedBase);
   });
   web.on("/spoolman/settings", HTTP_POST, [&web]() {
@@ -367,13 +410,29 @@ static void install(WebServer &web, String &latest, String &scanId) {
     String base = web.arg("base");
     bool enable = web.arg("auto") == "1";
     if ((base.length() || enable) && !validBase(base)) return web.send(400,"text/plain","Invalid server");
+    String mode = web.arg("auth");
+    String token;
+    if (mode == "replace") {
+      token = web.arg("token");
+      if (!validToken(base, token)) return web.send(400,"text/plain","Use HTTPS and a valid API token");
+    } else if (mode != "none") {
+      if (mode.length() && mode != "keep") return web.send(400,"text/plain","Invalid authentication mode");
+      if (savedToken.length() && base != savedBase)
+        return web.send(400,"text/plain","Enter a new token or choose None");
+      token = savedToken;
+      if (token != savedToken) return web.send(503,"text/plain","Reader memory low");
+    }
     String cfg = String(enable ? "1" : "0") + base;
+    if (cfg.length() != 1 + base.length() ||
+        (token.length() && (!cfg.concat('\n') || !cfg.concat(token))))
+      return web.send(503,"text/plain","Reader memory low");
     Preferences prefs;
     if (!prefs.begin("spoolman", false)) return web.send(500,"text/plain","Cannot open settings");
     bool ok = prefs.putString("server", cfg) == cfg.length();
     prefs.end();
     if (!ok) return web.send(500,"text/plain","Could not save settings");
     savedBase = base;
+    savedToken = token;
     automatic = enable;
     scheduled = "";
     screen = Summary{};
@@ -399,7 +458,22 @@ static void install(WebServer &web, String &latest, String &scanId) {
       byFilament = op == "filament";
       scheduled = "";
     }
-    if (!launch()) {
+    // Only the connection test accepts a temporary credential. All other
+    // requests (including mutations) use the exact saved destination.
+    String base = web.arg("base");
+    String mode = web.arg("auth");
+    String candidate;
+    const String *token = &savedToken;
+    if (op == "info" && (mode == "replace" || mode == "none")) {
+      if (mode == "replace") {
+        candidate = web.arg("token");
+        if (!validToken(base, candidate)) return web.send(400,"text/plain","Use HTTPS and a valid API token");
+      }
+      token = &candidate;
+    } else if (base != savedBase && savedToken.length()) {
+      return web.send(400,"text/plain","Saved token belongs to another server");
+    }
+    if (!launch(*token)) {
       ticket = "";
       return web.send(503, "text/plain", "Reader memory low");
     }

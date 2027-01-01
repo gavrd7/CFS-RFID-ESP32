@@ -193,6 +193,21 @@ Open the spool icon next to the settings cog. In **Spoolman → Settings**, ente
 
 Enable **Look up tags with the browser closed** if you want passive scans sent to the server for display on the reader. Disconnecting the page leaves this option active. Turn it off and save to stop standalone lookups.
 
+### Spoolman-NG API token
+
+API token support requires CFS RFID v2.1.0 or later. If the authentication selector is missing after an update, check the firmware version and reload the reader page. Existing unauthenticated connections need no changes.
+
+The reader settings page uses local HTTP. Use a private, trusted network and keep the reader off the public internet. Anyone with reader access can use its enabled Spoolman operations. The ESP32 stores the credential in NVS with the server address. Treat physical access and flash backups as sensitive. The settings response only tells the page whether a token exists.
+
+1. For a server without authentication, leave **Authentication** set to **None**. Existing saved URLs continue to work.
+2. For Spoolman-NG, select **Disconnect** first if connected. Enter the final HTTPS address, including any proxy subpath, such as `https://inventory.example.org/spoolman`. Omit `/api/v1`. Redirects are refused.
+3. Select **API token** and enter only the value of `SPOOLMAN_API_TOKEN`. Keep the signing secret and account password private. **Test and enable** checks the version endpoint from the reader and saves a successful token. A failed test preserves the prior saved settings.
+4. Re-enable standalone lookups after changing credentials if needed and choose **Save Settings**. Restart the board and check a known tag with the browser closed.
+
+To rotate a token, disconnect and enter a replacement, then test again. Leaving the field empty reuses the saved token only at the same address. Changing the address requires fresh credentials. To remove a token, disconnect, select **None**, turn off standalone lookups and choose **Save Settings**. Clearing the URL and saving also forgets the credential.
+
+A 401 means authentication is missing or rejected. A 403 indicates denied access. For TLS errors check the ESP32 clock, DNS and server certificate chain. The reader uses its bundled trust anchors. Keep certificate verification enabled.
+
 ### Find or link a roll
 
 1. Open **Tag & spool**, tap the tag once and remove it. Its UID identifies the tag. The last result stays visible until the next scan.
