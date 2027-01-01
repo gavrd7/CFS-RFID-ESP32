@@ -81,6 +81,8 @@ Open the spool icon beside Settings and enter your trusted Spoolman server URL. 
 - **Filament data → Prepare CFS tag** lets you select an existing reader material or copy a compatible template. Check the product, colour, density and temperature range. The template supplies the remaining slicer settings.
 - **Local profiles** stay on the reader. To use a new material on the printer, create a material database entry and push it separately. Use **Write Tag** on the home screen when ready to write.
 
+For **Spoolman-NG**, choose **API token**, enter the final HTTPS address and paste the machine token without the Bearer prefix. **Test and enable** checks the connection before saving. Leave **None** selected for an open instance. Configure credentials only on a trusted network. [Setup, replacement and removal](docs/INSTALL.md#spoolman-ng-api-token).
+
 Spoolman is optional. The reader can still read and write tags without an inventory server.
 
 | Tap a linked roll | Check the filament | Prepare the tag |

@@ -223,6 +223,11 @@ R"SM(
       <table class="smForm">
         <tr><td><label for="smurl">Server URL</label></td>
           <td><input type="text" inputmode="url" id="smurl" placeholder="http://spoolman.local:7912"></td></tr>
+        <tr><td><label for="smAuth">Authentication</label></td>
+          <td><select id="smAuth"><option value="none">None</option><option value="token">API token</option></select></td></tr>
+        <tr id="smTokenRow" hidden><td><label for="smToken">API token</label></td>
+          <td><input type="password" id="smToken" autocomplete="new-password" autocapitalize="off" spellcheck="false" maxlength="512">
+            <small id="smTokenHelp"></small></td></tr>
         <tr><td>Reader display</td><td><label><input id="smAuto" type="checkbox"> Look up tags with the browser closed</label></td></tr>
       </table>
     <div class="mv-action-row"><button type="button" class="btn" id="smconnect">Test and enable</button>
